@@ -1,0 +1,19 @@
+Sky Talon 1945 is a 16-bit vertical shoot-em-up built for responsive Android arcade play. Pilot three distinct strike aircraft, dual-engage aerial squadrons and armored ground installations, upgrade your weapons in the Hangar Shop, and battle three transforming sector bosses.
+
+CAMPAIGN & ARCADE 1945 MODES
+- Campaign Mode (12 Missions / 3 Sectors): Launch from aircraft carriers across ocean, industrial foundry, and sky-citadel theaters with Rookie, Veteran, and Elite difficulties and persistent save slots.
+- Mercenary Hangar Shop: Spend earned bullion credits between sorties on weapon tiers, missiles, wingmen, shields, and armor, with 60% sell-back flexibility.
+- Arcade 1945 Mode: Shop-free coin-op gauntlet with cycling power-up capsules, bonus loop-roll charges, and escalating Loop 2+ waves.
+
+3 AIRCRAFT & TACTICAL COMBAT
+- Choose Your Fighter: Fly the balanced P-38 Valkyrie, the heavy-hitting F4U Corsair-X, or the agile J7W Tempest, each with unique Super Shots and Mega Bombs.
+- Loop-the-Loop Roll & Wingmen: Trigger timed 0.85-second evasive rolls through bullet curtains, recruit up to two flank wingmen, and collect Gold Bullion at peak glint for bonus credits.
+- Transforming Bosses: Clash with Iron Leviathan, Valkyrie Rail-Train, and Aether Fortress as they transform mid-battle at half health.
+
+MOBILE CONTROLS & AUDIO
+- Touch Drag or Virtual Stick steering, large Roll/Bomb/Super action buttons, Left/Right-Handed deck swap, hardware keyboard support, 16-Bit Arcade or retro tracker music modes, haptics, and Reduced Motion.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Your campaign progress and high scores stay privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/SkyTalon1945

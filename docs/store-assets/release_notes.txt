@@ -1,0 +1,5 @@
+Initial 1.0.0 release of Sky Talon 1945:
+- 12 Campaign missions across 3 sectors with Mercenary Hangar Shop plus Arcade 1945 coin-op mode
+- 3 selectable aircraft (Valkyrie, Corsair-X, Tempest), Loop Rolls, Wingmen, and 3 transforming bosses
+- Touch Drag or Virtual Stick controls, left/right-handed deck toggle, 16-bit audio, haptics, and Reduced Motion
+- 100% offline, zero ads, and zero tracking
