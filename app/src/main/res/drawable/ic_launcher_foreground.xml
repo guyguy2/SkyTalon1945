@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Twin-boom P-38 Valkyrie silhouette inside 66dp adaptive safe zone -->
+    <!-- Main elliptical wing -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M24,52 L54,43 L84,52 L82,60 L54,56 L26,60 Z" />
+    <!-- Inner metallic wing plates -->
+    <path
+        android:fillColor="#18223D"
+        android:pathData="M31,53 L54,46 L77,53 L54,55 Z" />
+    <!-- Twin engine booms -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M38,37 L44,37 L44,75 L38,75 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M64,37 L70,37 L70,75 L64,75 Z" />
+    <!-- Horizontal tail stabilizer connecting booms -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M38,70 L70,70 L70,75 L38,75 Z" />
+    <!-- Central nacelle fuselage -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,25 L59,40 L59,61 L54,64 L49,61 L49,40 Z" />
+    <!-- Cockpit canopy -->
+    <path
+        android:fillColor="#0B1020"
+        android:pathData="M54,36 L57,46 L54,52 L51,46 Z" />
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M54,38 L55.6,45.5 L54,49.5 L52.4,45.5 Z" />
+    <!-- Twin propeller spinners & nose cannon flashes -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M36,34 L46,34 L41,31 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M62,34 L72,34 L67,31 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M39,76 L43,76 L41,84 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M65,76 L69,76 L67,84 Z" />
+</vector>
