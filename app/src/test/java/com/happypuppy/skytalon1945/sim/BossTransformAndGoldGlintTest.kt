@@ -27,7 +27,7 @@ class BossTransformAndGoldGlintTest {
             assertEquals(2, boss.phase)
             assertTrue(boss.hasTransformed)
             assertTrue(boss.isInvulnerable)
-            assertTrue(projectiles.none { !it.fromPlayer })
+            assertTrue(projectiles.none { !it.fromPlayer && it.alive })
             assertTrue(events.any { it == SimEvent.BossTransformStarted(kind) })
             if (kind == BossKind.AETHER_FORTRESS) {
                 assertEquals(4, boss.shieldOrbs.size)
@@ -222,5 +222,127 @@ class BossTransformAndGoldGlintTest {
             onGrantReward = { _, _, _ -> },
         )
         assertEquals(2, player.alwaysTiers[AlwaysWeaponId.TWIN_AUTOCANNON])
+    }
+
+    @Test
+    fun playerProjectileCrossingBossFiftyPercentHpWithActiveEnemyBulletsDoesNotThrowCme() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        engine.currentMission = 4
+        engine.startMissionSortie()
+        repeat(95) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.player.invulnTimer = 20f
+        repeat(820) { engine.update(SkyTalonConstants.FIXED_STEP) }
+
+        engine.enemies.clear()
+        engine.projectiles.clear()
+        engine.player.mainGunCooldown = 10f
+
+        val b = engine.boss!!
+        b.enteredArena = true
+        b.hasTransformed = false
+        b.phase = 1
+        b.transformTimer = 0f
+        b.hp = b.maxHp * 0.50f + 5f
+
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.ENEMY_ORB, false, CombatLayer.AIR, 100f, 500f, 0f, -100f, 20f, 6f)
+        )
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.VULCAN, true, CombatLayer.DUAL, b.x, b.y, 0f, 0f, 25f, 6f)
+        )
+
+        engine.update(SkyTalonConstants.FIXED_STEP)
+
+        assertTrue(engine.boss != null)
+        assertEquals(2, engine.boss!!.phase)
+        assertTrue(engine.boss!!.hasTransformed)
+        assertTrue(engine.boss!!.isInvulnerable)
+        assertTrue(engine.projectiles.none { !it.fromPlayer })
+    }
+
+    @Test
+    fun playerProjectileDefeatingBossWithActiveEnemyBulletsDoesNotThrowCme() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        engine.currentMission = 4
+        engine.startMissionSortie()
+        repeat(95) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.player.invulnTimer = 20f
+        repeat(820) { engine.update(SkyTalonConstants.FIXED_STEP) }
+
+        engine.enemies.clear()
+        engine.projectiles.clear()
+        engine.player.mainGunCooldown = 10f
+
+        val b = engine.boss!!
+        b.enteredArena = true
+        b.hasTransformed = true
+        b.phase = 2
+        b.transformTimer = 0f
+        b.hp = 10f
+        engine.drainEvents(mutableListOf())
+
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.ENEMY_ORB, false, CombatLayer.AIR, 100f, 500f, 0f, -100f, 20f, 6f)
+        )
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.VULCAN, true, CombatLayer.DUAL, b.x, b.y, 0f, 0f, 25f, 6f)
+        )
+
+        engine.update(SkyTalonConstants.FIXED_STEP)
+
+        val events = mutableListOf<SimEvent>()
+        engine.drainEvents(events)
+
+        assertTrue(engine.boss == null)
+        assertTrue(engine.projectiles.none { !it.fromPlayer })
+        assertTrue(events.contains(SimEvent.BossDefeated(BossKind.IRON_LEVIATHAN)))
+    }
+
+    @Test
+    fun multiplePlayerProjectilesOnBossKillingFrameDoNotHitDeadBoss() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        engine.currentMission = 12
+        engine.startMissionSortie()
+        repeat(95) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.player.invulnTimer = 20f
+        repeat(860) { engine.update(SkyTalonConstants.FIXED_STEP) }
+
+        engine.enemies.clear()
+        engine.projectiles.clear()
+
+        val b = engine.boss!!
+        b.enteredArena = true
+        b.hasTransformed = true
+        b.phase = 2
+        b.transformTimer = 0f
+        b.hp = 10f
+        b.shieldOrbs.clear()
+        b.shieldOrbs.add(BossShieldOrb(angleRad = 0f, hp = 90f, maxHp = 90f))
+
+        engine.player.chargeMeter = 0f
+        engine.player.mainGunCooldown = 10f
+
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.VULCAN, true, CombatLayer.DUAL, b.x, b.y, 0f, 0f, 25f, 6f)
+        )
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.VULCAN, true, CombatLayer.DUAL, b.x, b.y, 0f, 0f, 25f, 6f)
+        )
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.VULCAN, true, CombatLayer.DUAL, b.x + 86f, b.y, 0f, 0f, 25f, 6f)
+        )
+        engine.projectiles.add(
+            ProjectileEntity(ProjectileKind.ENEMY_ORB, false, CombatLayer.AIR, 100f, 500f, 0f, -100f, 20f, 6f)
+        )
+
+        engine.update(SkyTalonConstants.FIXED_STEP)
+
+        assertTrue(engine.boss == null)
+        assertTrue(engine.projectiles.none { !it.fromPlayer })
+        assertEquals(2, engine.projectiles.count { it.fromPlayer })
+        assertTrue(engine.player.chargeMeter < SkyTalonConstants.CHARGE_PER_HIT * 1.5f)
     }
 }

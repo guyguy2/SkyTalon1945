@@ -464,6 +464,7 @@ class SkyTalonEngine(
                 popups = popups,
                 onPlayerDamaged = { dmg -> handlePlayerHit(dmg) },
             )
+            projectiles.removeAll { !it.alive }
         }
 
         // Process enemies killed by direct beam/auto-fire
@@ -613,7 +614,6 @@ class SkyTalonEngine(
     }
 
     private fun updateProjectiles(dt: Float) {
-        val activeBoss = boss
         val halfHurtW = SkyTalonLayout.PLAYER_HURTBOX_W * 0.5f
         val halfHurtH = SkyTalonLayout.PLAYER_HURTBOX_H * 0.5f
 
@@ -655,6 +655,7 @@ class SkyTalonEngine(
                     }
                 }
                 // Hit boss & shield orbs
+                val activeBoss = boss
                 if (p.alive && activeBoss != null && !activeBoss.isInvulnerable &&
                     WeaponSystems.canProjectileHitLayer(p.targetLayer, CombatLayer.AIR)
                 ) {
@@ -793,7 +794,10 @@ class SkyTalonEngine(
             explosions.add(ExplosionFx(b.x, b.y, 92f, duration = 0.85f, isLarge = true))
             explosions.add(ExplosionFx(b.x - 42f, b.y + 18f, 56f, duration = 0.65f, isLarge = true))
             explosions.add(ExplosionFx(b.x + 42f, b.y - 18f, 56f, duration = 0.65f, isLarge = true))
-            projectiles.removeAll { !it.fromPlayer }
+            for (i in projectiles.indices) {
+                val proj = projectiles[i]
+                if (!proj.fromPlayer) proj.alive = false
+            }
             pickups.add(PickupEntity(PickupKind.GOLD_BULLION, b.x, b.y))
             pendingEvents.add(SimEvent.BossDefeated(b.kind))
             boss = null

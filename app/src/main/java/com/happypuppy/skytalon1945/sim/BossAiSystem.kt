@@ -132,7 +132,10 @@ object BossAiSystem {
         boss.patternTimer = 0.9f
         boss.patternIndex = 0
         // Clear active enemy bullets on dramatic transformation
-        projectiles.removeAll { !it.fromPlayer }
+        for (i in projectiles.indices) {
+            val proj = projectiles[i]
+            if (!proj.fromPlayer) proj.alive = false
+        }
         // Citadel Phase 2 (Solaris Overlord Core) deploys 4 destructible shield orbs
         if (boss.kind == BossKind.AETHER_FORTRESS) {
             boss.shieldOrbs.clear()
