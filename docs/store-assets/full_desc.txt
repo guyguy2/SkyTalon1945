@@ -1,5 +1,7 @@
 Sky Talon 1945 is a 16-bit vertical shoot-em-up built for responsive Android arcade play. Pilot three distinct strike aircraft, dual-engage aerial squadrons and armored ground installations, upgrade your weapons in the Hangar Shop, and battle three transforming sector bosses.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 CAMPAIGN & ARCADE 1945 MODES
 - Campaign Mode (12 Missions / 3 Sectors): Launch from aircraft carriers across ocean, industrial foundry, and sky-citadel theaters with Rookie, Veteran, and Elite difficulties and persistent save slots.
 - Mercenary Hangar Shop: Spend earned bullion credits between sorties on weapon tiers, missiles, wingmen, shields, and armor, with 60% sell-back flexibility.
