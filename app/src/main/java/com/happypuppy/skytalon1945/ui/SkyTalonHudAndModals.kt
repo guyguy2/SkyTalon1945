@@ -882,6 +882,7 @@ class SkyTalonHudAndModals(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - 166f, cardRect.y + cardH - 273f, 332f, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, aboutPrivacyRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, aboutRateRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, modalCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -896,8 +897,13 @@ class SkyTalonHudAndModals(
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SKY TALON 1945", cx, cardRect.y + cardH - 156f, 0.70f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", cx, cardRect.y + cardH - 190f, 0.44f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit vertical shmup by HappyPuppyApps", cx, cardRect.y + cardH - 224f, 0.40f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", cx, cardRect.y + cardH - 258f, 0.42f, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit vertical shmup by Happy Puppy Apps", cx, cardRect.y + cardH - 224f, 0.40f, GameUiPalette.TEXT_PRIMARY)
+        val trustText = "Offline - Ad-free - No data collected"
+        val baseTrustScale = 0.42f
+        font.data.setScale(baseTrustScale)
+        layout.setText(font, trustText)
+        val trustScale = if (layout.width > 308f && layout.width > 0f) baseTrustScale * (308f / layout.width) else baseTrustScale
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, cx, cardRect.y + cardH - 258f, trustScale, GameUiPalette.ACCENT_SUCCESS)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", aboutPrivacyRect.centerX, aboutPrivacyRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE ON GOOGLE PLAY", aboutRateRect.centerX, aboutRateRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
