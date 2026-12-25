@@ -38,6 +38,8 @@ object SkyTalonTypography {
     const val ARCADE_FONT_CAP_HEIGHT = 27f
     const val ARCADE_FONT_DESCENT = 8f
     const val MAX_CRISP_SCALE = 1.00f
+    const val BUTTON_ICON_W = 20f
+    const val BUTTON_ICON_GAP = 9f
 
     // Intro Splash
     const val SPLASH_PRESENTS = 0.50f
@@ -316,8 +318,9 @@ class SkyTalonModalLayouts {
     var endHighScoreY: Float = 0f
     var endStageY: Float = 0f
 
-    // How To Play
+    // How To Play / Dismissible Modals Top-Right X Close Button
     val modalCloseRect = UiRect()
+    val topCloseRect = UiRect()
     var howToFirstLineY: Float = 0f
     var howToTextX: Float = 0f
 
@@ -465,9 +468,10 @@ class SkyTalonModalLayouts {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - HOW_TO_CARD_W * 0.5f, cy - HOW_TO_CARD_H * 0.5f, HOW_TO_CARD_W, HOW_TO_CARD_H)
-        modalTitleY = card.top - 40f
+        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
+        modalTitleY = topCloseRect.centerY
         howToTextX = card.x + HOW_TO_TEXT_INSET
-        howToFirstLineY = card.top - 96f
+        howToFirstLineY = card.top - 100f
         modalCloseRect.set(card.x + 24f, card.y + 22f, HOW_TO_CARD_W - 48f, 54f)
     }
 
@@ -475,7 +479,8 @@ class SkyTalonModalLayouts {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - SETTINGS_CARD_W * 0.5f, cy - SETTINGS_CARD_H * 0.5f, SETTINGS_CARD_W, SETTINGS_CARD_H)
-        modalTitleY = card.top - 38f
+        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
+        modalTitleY = topCloseRect.centerY
         val btnW = SETTINGS_CARD_W - SETTINGS_CARD_PAD * 2f
         val x0 = card.x + SETTINGS_CARD_PAD
         var y = card.top - 122f
@@ -502,6 +507,7 @@ class SkyTalonModalLayouts {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - ABOUT_CARD_W * 0.5f, cy - ABOUT_CARD_H * 0.5f, ABOUT_CARD_W, ABOUT_CARD_H)
+        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
 
         aboutLogoBottomY = card.top - 20f - ABOUT_LOGO_SIZE
         aboutNameY = card.top - 142f
@@ -549,16 +555,18 @@ class SkyTalonModalLayouts {
         const val END_CARD_H = 444f
 
         const val HOW_TO_CARD_W = 488f
-        const val HOW_TO_CARD_H = 592f
+        const val HOW_TO_CARD_H = 602f
         const val HOW_TO_TEXT_INSET = 18f
         const val HOW_TO_LINE_STEP = 46f
 
-        const val SETTINGS_CARD_W = 468f
-        const val SETTINGS_CARD_H = 636f
-        const val SETTINGS_CARD_PAD = 22f
+        const val SETTINGS_CARD_W = 496f
+        const val SETTINGS_CARD_H = 642f
+        const val SETTINGS_CARD_PAD = 20f
         const val SETTINGS_ROW_H = 50f
         const val SETTINGS_ROW_STEP = 58f
-        const val SETTINGS_ROW_TEXT_INSET = 16f
+        const val SETTINGS_ROW_ICON_OFFSET = 26f
+        const val SETTINGS_ROW_TEXT_INSET = 48f
+        const val SETTINGS_ROW_VALUE_INSET = 16f
 
         const val RESET_CARD_W = 432f
         const val RESET_CARD_H = 304f

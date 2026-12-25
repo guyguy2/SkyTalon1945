@@ -145,6 +145,17 @@ class HangarShopOverlay(
         // Bottom CTAs
         GameUiPrimitives.drawButtonFilled(shapes, launchRect, GameUiPalette.ACCENT_SUCCESS, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, menuRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        font.data.setScale(SkyTalonTypography.SECONDARY_BUTTON)
+        layout.setText(font, "SAVE & MAIN MENU")
+        val menuStartX = menuRect.centerX - (SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP + layout.width) * 0.5f
+        SkyTalonUiIcons.drawHomeIcon(
+            shapes,
+            menuStartX + SkyTalonTypography.BUTTON_ICON_W * 0.5f,
+            menuRect.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
         shapes.end()
 
         // Text layer
@@ -283,10 +294,11 @@ class HangarShopOverlay(
             "LAUNCH SORTIE S$nextSec-M$nextMissionNum",
             launchRect.centerX, launchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS,
         )
-        GameUiPrimitives.drawCenteredText(
+        GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "SAVE & MAIN MENU",
-            menuRect.centerX, menuRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY,
+            menuStartX + SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP,
+            menuRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY,
         )
         batch.end()
     }

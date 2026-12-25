@@ -75,6 +75,13 @@ class TypographyAndLayoutFitTest {
         return UiRect(rightX - w, bot, w, top - bot)
     }
 
+    private fun inkBoxCenteredWithIcon(text: String, centerX: Float, centerY: Float, scale: Float): UiRect {
+        val w = SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP + textWidth(text, scale)
+        val top = centerY + capHeight(scale) * 0.5f
+        val bot = centerY - capHeight(scale) * 0.5f - descent(scale)
+        return UiRect(centerX - w * 0.5f, bot, w, top - bot)
+    }
+
     private fun overlaps(a: UiRect, b: UiRect): Boolean =
         a.x < b.right && a.right > b.x && a.y < b.top && a.top > b.y
 
@@ -172,13 +179,16 @@ class TypographyAndLayoutFitTest {
             val boxes = mutableListOf<Pair<String, UiRect>>()
             val titleBox = inkBoxCentered("SETTINGS", modals.card.centerX, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE)
             assertTrue("$tag title fits card", inside(titleBox, modals.card, 16f, 12f))
+            assertTouchTarget("$tag topClose", modals.topCloseRect)
+            assertTrue("$tag topClose inside card", inside(modals.topCloseRect, modals.card, 10f, 10f))
             boxes += "title" to titleBox
+            boxes += "topClose" to modals.topCloseRect
 
             for ((rect, label, value) in rows) {
                 assertTouchTarget("$tag $label", rect)
                 assertTrue("$tag $label row inside card", inside(rect, modals.card, 12f, 12f))
                 val lBox = inkBoxLeft(label, rect.x + inset, rect.centerY, SkyTalonTypography.SETTINGS_ROW_LABEL)
-                val rBox = inkBoxRight(value, rect.right - inset, rect.centerY, SkyTalonTypography.SETTINGS_ROW_VALUE)
+                val rBox = inkBoxRight(value, rect.right - SkyTalonModalLayouts.SETTINGS_ROW_VALUE_INSET, rect.centerY, SkyTalonTypography.SETTINGS_ROW_VALUE)
                 assertTrue("$tag '$label' fits row", inside(lBox, rect, 8f, 4f))
                 assertTrue("$tag '$value' fits row", inside(rBox, rect, 8f, 4f))
                 assertTrue("$tag '$label' clears '$value' by >= 12", lBox.right <= rBox.x - 12f)
@@ -296,7 +306,7 @@ class TypographyAndLayoutFitTest {
                     assertTouchTarget("$tag launch", hangar.launchRect)
                     assertTouchTarget("$tag menu", hangar.menuRect)
                     val launchBox = inkBoxCentered("LAUNCH SORTIE S3-M12", hangar.launchRect.centerX, hangar.launchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON)
-                    val menuBox = inkBoxCentered("SAVE & MAIN MENU", hangar.menuRect.centerX, hangar.menuRect.centerY, SkyTalonTypography.SECONDARY_BUTTON)
+                    val menuBox = inkBoxCenteredWithIcon("SAVE & MAIN MENU", hangar.menuRect.centerX, hangar.menuRect.centerY, SkyTalonTypography.SECONDARY_BUTTON)
                     assertTrue("$tag launch fits", inside(launchBox, hangar.launchRect, 8f, 4f))
                     assertTrue("$tag menu fits", inside(menuBox, hangar.menuRect, 8f, 4f))
                     boxes += "launch" to hangar.launchRect
@@ -359,7 +369,7 @@ class TypographyAndLayoutFitTest {
             assertTouchTarget("$tag launch", modals.selectLaunchRect)
             assertTouchTarget("$tag back", modals.selectBackRect)
             val launchBox = inkBoxCentered("LAUNCH SORTIE", modals.selectLaunchRect.centerX, modals.selectLaunchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON)
-            val backBox = inkBoxCentered("BACK", modals.selectBackRect.centerX, modals.selectBackRect.centerY, SkyTalonTypography.SECONDARY_BUTTON)
+            val backBox = inkBoxCenteredWithIcon("BACK", modals.selectBackRect.centerX, modals.selectBackRect.centerY, SkyTalonTypography.SECONDARY_BUTTON)
             assertTrue("$tag launch fits", inside(launchBox, modals.selectLaunchRect, 8f, 4f))
             assertTrue("$tag back fits", inside(backBox, modals.selectBackRect, 8f, 4f))
             boxes += "launch" to modals.selectLaunchRect
@@ -383,7 +393,9 @@ class TypographyAndLayoutFitTest {
             val htBoxes = mutableListOf<Pair<String, UiRect>>()
             val htTitle = inkBoxCentered("HOW TO PLAY", modals.card.centerX, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE)
             assertTrue("$htTag title fits", inside(htTitle, modals.card, 12f, 8f))
+            assertTouchTarget("$htTag topClose", modals.topCloseRect)
             htBoxes += "title" to htTitle
+            htBoxes += "topClose" to modals.topCloseRect
 
             var ty = modals.howToFirstLineY
             for ((idx, line) in SkyTalonCopy.HOW_TO_PLAY_LINES.withIndex()) {
@@ -433,7 +445,11 @@ class TypographyAndLayoutFitTest {
             )
             for ((rect, lbl, scale) in abButtons) {
                 assertTouchTarget("$abTag $lbl", rect)
-                val tb = inkBoxCentered(lbl, rect.centerX, rect.centerY, scale)
+                val tb = if (lbl == "CLOSE") {
+                    inkBoxCentered(lbl, rect.centerX, rect.centerY, scale)
+                } else {
+                    inkBoxCenteredWithIcon(lbl, rect.centerX, rect.centerY, scale)
+                }
                 assertTrue("$abTag '$lbl' fits button", inside(tb, rect, 8f, 4f))
             }
 
@@ -441,6 +457,7 @@ class TypographyAndLayoutFitTest {
                 abTag,
                 listOf(
                     "logo" to logoBox,
+                    "topClose" to modals.topCloseRect,
                     "name" to nameBox,
                     "version" to verBox,
                     "tagline" to tagBox,
@@ -488,7 +505,12 @@ class TypographyAndLayoutFitTest {
             )
             for ((r, lbl, sc) in titleBtns) {
                 assertTouchTarget("$tag $lbl", r)
-                assertTrue("$tag '$lbl' fits", inside(inkBoxCentered(lbl, r.centerX, r.centerY, sc), r, 8f, 4f))
+                val tb = if (lbl in setOf("HOW TO PLAY", "SETTINGS", "ABOUT")) {
+                    inkBoxCenteredWithIcon(lbl, r.centerX, r.centerY, sc)
+                } else {
+                    inkBoxCentered(lbl, r.centerX, r.centerY, sc)
+                }
+                assertTrue("$tag '$lbl' fits", inside(tb, r, 8f, 4f))
                 boxes += lbl to r
             }
             assertNoOverlaps(tag, boxes)
@@ -508,7 +530,12 @@ class TypographyAndLayoutFitTest {
         )
         for ((r, lbl, sc) in pauseBtns) {
             assertTouchTarget("Pause $lbl", r)
-            assertTrue("Pause '$lbl' fits", inside(inkBoxCentered(lbl, r.centerX, r.centerY, sc), r, 8f, 4f))
+            val tb = if (lbl == "RESUME") {
+                inkBoxCentered(lbl, r.centerX, r.centerY, sc)
+            } else {
+                inkBoxCenteredWithIcon(lbl, r.centerX, r.centerY, sc)
+            }
+            assertTrue("Pause '$lbl' fits", inside(tb, r, 8f, 4f))
             pauseBoxes += lbl to r
         }
         assertNoOverlaps("Pause", pauseBoxes)
