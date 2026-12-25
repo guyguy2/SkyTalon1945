@@ -4,19 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Twin-boom P-38 silhouette -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M24,52 L54,43 L84,52 L82,60 L54,56 L26,60 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,37 L44,37 L44,75 L38,75 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M64,37 L70,37 L70,75 L64,75 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,70 L70,70 L70,75 L38,75 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,25 L59,40 L59,61 L54,64 L49,61 L49,40 Z" />
+        android:pathData="M54,31 C51,35 50,42 50.5,52 H57.5 C58,42 57,35 54,31 Z M32,51 L54,44 L76,51 L75,56 L54,53 L33,56 Z M43,38 H47 V73 H43 Z M61,38 H65 V73 H61 Z M42,68 H66 V72 H42 Z" />
 </vector>
