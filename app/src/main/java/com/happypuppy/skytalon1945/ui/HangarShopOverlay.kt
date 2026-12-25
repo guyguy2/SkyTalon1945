@@ -54,10 +54,12 @@ class HangarShopOverlay(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
         val ownedMask = computeOwnedOrdnanceMask()
-        modalLayout.recompute(leftX, bottomY, worldW, worldH, activeTab, ownedMask)
+        modalLayout.recompute(leftX, modalBottomY, worldW, modalWorldH, activeTab, ownedMask)
 
         val cardRect = modalLayout.card
         val tabRects = modalLayout.tabRects
@@ -237,7 +239,7 @@ class HangarShopOverlay(
                             batch, font, layout,
                             if (pendingSellConfirm == w) "SURE?" else "SELL",
                             rowSellRects[i].centerX, rowSellRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
-                            GameUiPalette.TEXT_PRIMARY,
+                            if (pendingSellConfirm == w) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
                         )
                     } else {
                         GameUiPrimitives.drawCenteredText(
@@ -283,15 +285,9 @@ class HangarShopOverlay(
             cx, modalLayout.statusCenterY, SkyTalonTypography.HANGAR_STATUS, GameUiPalette.ACCENT_WARN,
         )
 
-        val nextMissionNum = if (engine.currentMission < 12 && engine.lastDebrief.mission == engine.currentMission) {
-            engine.currentMission + 1
-        } else {
-            engine.currentMission
-        }
-        val nextSec = ((nextMissionNum - 1) / 4) + 1
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "LAUNCH SORTIE S$nextSec-M$nextMissionNum",
+            "LAUNCH SORTIE S${engine.currentSector}-M${engine.currentMission}",
             launchRect.centerX, launchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS,
         )
         GameUiPrimitives.drawLeftText(
@@ -349,11 +345,7 @@ class HangarShopOverlay(
         if (modalLayout.launchRect.contains(wx, wy)) {
             onPlayClickSfx()
             pendingSellConfirm = null
-            if (engine.lastDebrief.mission == engine.currentMission) {
-                engine.launchNextMissionFromShopOrDebrief()
-            } else {
-                engine.startMissionSortie()
-            }
+            engine.startMissionSortie()
             onSaveState()
             return true
         }

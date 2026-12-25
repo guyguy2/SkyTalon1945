@@ -19,15 +19,21 @@ class SectorBackdropRenderer {
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        overscan: Float = 0f,
     ) {
         val bgTex = sprites.backdropForSector(engine.currentSector)
-        val scale = max(worldW / bgTex.width.toFloat(), worldH / bgTex.height.toFloat())
+        val coverW = worldW + overscan * 2f
+        val coverH = worldH + overscan * 2f
+        val baseLeft = leftX - overscan
+        val baseBottom = bottomY - overscan
+
+        val scale = max(coverW / bgTex.width.toFloat(), coverH / bgTex.height.toFloat())
         val drawW = bgTex.width * scale
         val drawH = bgTex.height * scale
-        val drawX = leftX + (worldW - drawW) * 0.5f
+        val drawX = baseLeft + (coverW - drawW) * 0.5f
 
         val wrappedOffset = ((engine.scrollOffset % drawH) + drawH) % drawH
-        val baseY = bottomY - wrappedOffset
+        val baseY = baseBottom - wrappedOffset
 
         batch.setColor(0.95f, 0.96f, 1.0f, 1.0f)
         batch.draw(bgTex, drawX, baseY, drawW, drawH)
@@ -38,12 +44,12 @@ class SectorBackdropRenderer {
             engine.subPhase == MissionSubPhase.VICTORY_FLYOVER
         ) {
             val deck = sprites.bgCarrierDeck
-            val dScale = max(worldW / deck.width.toFloat(), worldH / deck.height.toFloat())
+            val dScale = max(coverW / deck.width.toFloat(), coverH / deck.height.toFloat())
             val dw = deck.width * dScale
             val dh = deck.height * dScale
-            val dx = leftX + (worldW - dw) * 0.5f
-            val dy = bottomY + engine.carrierSlideY
-            if (dy + dh > bottomY && dy < bottomY + worldH) {
+            val dx = baseLeft + (coverW - dw) * 0.5f
+            val dy = baseBottom + engine.carrierSlideY
+            if (dy + dh > baseBottom && dy < baseBottom + coverH) {
                 batch.setColor(1f, 1f, 1f, 0.96f)
                 batch.draw(deck, dx, dy, dw, dh)
             }

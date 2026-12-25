@@ -152,20 +152,20 @@ class WeaponAndLayerCombatTest {
         val projs = mutableListOf<ProjectileEntity>()
         val beams = mutableListOf<BeamFx>()
         val events = mutableListOf<SimEvent>()
-        assertTrue(WeaponSystems.triggerChargeShot(tempest, emptyList(), null, projs, beams, events) { _, _, _, _ -> })
+        assertTrue(WeaponSystems.triggerChargeShot(tempest, emptyList(), null, projs, beams, events))
         assertEquals(14, projs.count { it.kind == ProjectileKind.CHARGE_SWARM })
         assertEquals(0f, tempest.chargeMeter, 0.01f)
 
         // F4U Corsair fires Piercing Plasma Lance
         val corsair = PlayerState(aircraftId = AircraftId.F4U_CORSAIR_X, wingmen = 1, chargeMeter = 100f)
         projs.clear()
-        assertTrue(WeaponSystems.triggerChargeShot(corsair, emptyList(), null, projs, beams, events) { _, _, _, _ -> })
+        assertTrue(WeaponSystems.triggerChargeShot(corsair, emptyList(), null, projs, beams, events))
         assertTrue(projs.any { it.kind == ProjectileKind.CHARGE_LANCE && it.piercing })
 
         // P-38 Valkyrie fires Twin-Lock Laser Beams from ship + wingmen
         val valkyrie = PlayerState(aircraftId = AircraftId.P38_VALKYRIE, wingmen = 2, chargeMeter = 100f)
         beams.clear()
-        assertTrue(WeaponSystems.triggerChargeShot(valkyrie, emptyList(), null, projs, beams, events) { _, _, _, _ -> })
+        assertTrue(WeaponSystems.triggerChargeShot(valkyrie, emptyList(), null, projs, beams, events))
         assertEquals(3, beams.size)
         assertTrue(valkyrie.activeBeamTimer > 1.0f)
     }
@@ -220,10 +220,78 @@ class WeaponAndLayerCombatTest {
             projectiles = mutableListOf(),
             beams = beams,
             events = mutableListOf(),
-            onDirectLaserHit = { _, _, _, _ -> },
         )
         assertTrue(air.hp < 60f)
         assertTrue(ground.hp < 60f)
         assertEquals(2, beams.size)
+    }
+
+    @Test
+    fun instantBeamsDoNotMultiplyBossDamageWhenAirEnemiesShareBossColumn() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        repeat(100) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.visibleArenaTop = 1088f
+        engine.enemies.clear()
+        engine.projectiles.clear()
+        engine.beams.clear()
+        engine.player.x = 270f
+        engine.player.y = 240f
+        engine.player.wingmen = 0
+        engine.player.mainGunCooldown = 10f
+        engine.player.chargeMeter = SkyTalonConstants.CHARGE_SUPER_MAX
+
+        val boss = BossAiSystem.spawnBoss(BossKind.IRON_LEVIATHAN, Difficulty.VETERAN, arcadeLoop = 1, arenaTop = 1088f)
+        boss.enteredArena = true
+        boss.x = 270f
+        boss.y = 960f
+        boss.hp = 1000f
+        boss.maxHp = 1000f
+        engine.boss = boss
+
+        // Place 3 air enemies vertically aligned in the boss's X column
+        for (i in 1..3) {
+            engine.enemies.add(
+                EnemyEntity(
+                    id = 700 + i,
+                    kind = EnemyKind.HEAVY_BOMBER,
+                    x = 270f,
+                    y = 420f + i * 110f,
+                    vx = 0f,
+                    vy = 0f,
+                    hp = 500f,
+                    maxHp = 500f,
+                    motion = EnemyMotionPattern.STRAIGHT_DOWN,
+                )
+            )
+        }
+
+        // Trigger Valkyrie Charge Beam (42f initial + 210f * FIXED_STEP active tick = 45.5f total)
+        engine.update(SkyTalonConstants.FIXED_STEP, SimInput(triggerSuper = true))
+        val expectedValkyrieDmg = 42f + 210f * SkyTalonConstants.FIXED_STEP
+        assertEquals(
+            "Valkyrie Charge Beam must hit boss once, not multiply per air enemy in column",
+            1000f - expectedValkyrieDmg,
+            boss.hp,
+            0.25f,
+        )
+        assertTrue(
+            "Initial Valkyrie Charge Beam must reach tall visibleArenaTop (1088f)",
+            engine.beams.any { it.yEnd >= 1087f },
+        )
+
+        // Now test Twin Rail Laser (2 beams at x +- 13 -> 2 * 34f = 68f total, NOT multiplied by 3 air enemies)
+        engine.player.activeBeamTimer = 0f
+        engine.player.unlockedSelectable.add(SelectableWeaponId.TWIN_RAIL_LASER)
+        engine.player.activeSelectableWeapon = SelectableWeaponId.TWIN_RAIL_LASER
+        engine.player.selectableCooldown = 0f
+        val hpBeforeRail = boss.hp
+        engine.update(SkyTalonConstants.FIXED_STEP)
+        assertEquals(
+            "Twin Rail Laser must hit boss exactly twice (once per beam), not multiply per overlapping air enemy",
+            hpBeforeRail - 68f,
+            boss.hp,
+            0.25f,
+        )
     }
 }

@@ -103,8 +103,8 @@ class TypographyAndLayoutFitTest {
     }
 
     private fun assertTouchTarget(tag: String, rect: UiRect) {
-        assertTrue("$tag width ${rect.w} must be >= 48", rect.w >= 48f)
-        assertTrue("$tag height ${rect.h} must be >= 48", rect.h >= 48f)
+        assertTrue("$tag width ${rect.w} must be >= 64 (>= 48dp at 411dp)", rect.w >= 64f)
+        assertTrue("$tag height ${rect.h} must be >= 64 (>= 48dp at 411dp)", rect.h >= 64f)
     }
 
     @Test
@@ -606,9 +606,9 @@ class TypographyAndLayoutFitTest {
 
             // Top HUD bar text non-overlap
             val barY = SkyTalonLayout.HUD_BOTTOM
-            val hudTextY = barY + 46f
+            val hudTextY = barY + 50f
             val scoreBox = inkBoxLeft("SCORE 999999", 16f, hudTextY, SkyTalonTypography.HUD_SCORE)
-            val statBox = inkBoxCentered("CR 999999", 290f, hudTextY, SkyTalonTypography.HUD_STAT)
+            val statBox = inkBoxCentered("CR 999999", 280f, hudTextY, SkyTalonTypography.HUD_STAT)
             val codeBox = inkBoxRight("S3-M12", SkyTalonLayout.PAUSE_BTN_X - 12f, hudTextY, SkyTalonTypography.HUD_STAT)
             val pauseRect = UiRect(SkyTalonLayout.PAUSE_BTN_X, SkyTalonLayout.PAUSE_BTN_Y, SkyTalonLayout.PAUSE_BTN_SIZE, SkyTalonLayout.PAUSE_BTN_SIZE)
             assertTouchTarget("$tag pause", pauseRect)

@@ -14,11 +14,18 @@ import android.view.WindowInsetsController
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
+import com.happypuppy.skytalon1945.sim.SafeInsets
 import com.happypuppy.skytalon1945.ui.AppBuildInfo
 
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+
+    @Volatile
+    private var cachedSystemReducedMotion: Boolean = false
+
+    @Volatile
+    private var safeInsetsPx: SafeInsets = SafeInsets()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -27,6 +34,7 @@ class AndroidLauncher : AndroidApplication() {
             !firstFrameRendered && (SystemClock.uptimeMillis() - splashStartMs) < SPLASH_MAX_HOLD_MS
         }
         super.onCreate(savedInstanceState)
+        cachedSystemReducedMotion = readSystemReducedMotion()
         configureEdgeToEdgeSystemBars()
         val config = AndroidApplicationConfiguration().apply {
             useAccelerometer = false
@@ -36,18 +44,65 @@ class AndroidLauncher : AndroidApplication() {
         initialize(
             SkyTalonGdxGame(
                 buildInfo = readBuildInfo(),
+                safeInsetsPxProvider = { safeInsetsPx },
                 onOpenPrivacyPolicy = { openExternalUrl(SkyTalonGdxGame.PRIVACY_POLICY_URL) },
                 onRateApp = { openPlayStore() },
                 onFirstFrameRendered = { firstFrameRendered = true },
             ),
             config,
         )
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            updateSafeInsets(insets)
+            view.onApplyWindowInsets(insets)
+        }
+        window.decorView.rootWindowInsets?.let(::updateSafeInsets)
+        window.decorView.requestApplyInsets()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedSystemReducedMotion = readSystemReducedMotion()
+        window.decorView.rootWindowInsets?.let(::updateSafeInsets)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             configureEdgeToEdgeSystemBars()
+            window.decorView.rootWindowInsets?.let(::updateSafeInsets)
+        }
+    }
+
+    private fun updateSafeInsets(insets: WindowInsets) {
+        safeInsetsPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutoutAndBars = insets.getInsets(
+                WindowInsets.Type.displayCutout() or WindowInsets.Type.systemBars(),
+            )
+            val mandatoryGestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+            SafeInsets(
+                top = cutoutAndBars.top.toFloat(),
+                bottom = maxOf(cutoutAndBars.bottom, mandatoryGestures.bottom).toFloat(),
+                left = cutoutAndBars.left.toFloat(),
+                right = cutoutAndBars.right.toFloat(),
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            val cutout = insets.displayCutout
+            @Suppress("DEPRECATION")
+            SafeInsets(
+                top = maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0).toFloat(),
+                bottom = maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0).toFloat(),
+                left = maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0).toFloat(),
+                right = maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0).toFloat(),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            SafeInsets(
+                top = insets.systemWindowInsetTop.toFloat(),
+                bottom = insets.systemWindowInsetBottom.toFloat(),
+                left = insets.systemWindowInsetLeft.toFloat(),
+                right = insets.systemWindowInsetRight.toFloat(),
+            )
         }
     }
 
@@ -122,8 +177,8 @@ class AndroidLauncher : AndroidApplication() {
         return AppBuildInfo(
             versionName = vName,
             versionCode = vCode,
-            systemReducedMotion = readSystemReducedMotion(),
-            systemReducedMotionProvider = ::readSystemReducedMotion,
+            systemReducedMotion = cachedSystemReducedMotion,
+            systemReducedMotionProvider = { cachedSystemReducedMotion },
         )
     }
 

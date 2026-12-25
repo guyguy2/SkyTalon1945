@@ -47,7 +47,8 @@ object WeaponSystems {
         beams: MutableList<BeamFx>,
         events: MutableList<SimEvent>,
         arenaTop: Float = SkyTalonLayout.ARENA_TOP,
-        onDirectLaserHit: (Float, CombatLayer, Float, Float) -> Unit,
+        onEnemyLaserHit: () -> Unit = {},
+        onBossLaserHit: (Float) -> Unit = {},
     ) {
         val spec = AircraftCatalog.specFor(player.aircraftId)
         val autocannonTier = (player.alwaysTiers[AlwaysWeaponId.TWIN_AUTOCANNON] ?: 1) +
@@ -240,7 +241,8 @@ object WeaponSystems {
                                 damage = 34f,
                                 enemies = enemies,
                                 boss = boss,
-                                onHit = onDirectLaserHit,
+                                onEnemyHit = onEnemyLaserHit,
+                                onBossHit = onBossLaserHit,
                             )
                         }
                         events.add(SimEvent.WeaponFired(ProjectileKind.RAIL_LASER))
@@ -360,7 +362,8 @@ object WeaponSystems {
         projectiles: MutableList<ProjectileEntity>,
         beams: MutableList<BeamFx>,
         events: MutableList<SimEvent>,
-        onDirectHit: (Float, CombatLayer, Float, Float) -> Unit,
+        arenaTop: Float = SkyTalonLayout.ARENA_TOP,
+        onBossHit: (Float) -> Unit = {},
     ): Boolean {
         if (player.chargeMeter < SkyTalonConstants.CHARGE_SUPER_MAX) return false
         player.chargeMeter = 0f
@@ -370,7 +373,7 @@ object WeaponSystems {
             AircraftId.P38_VALKYRIE -> {
                 // Sustained 1.1 s Twin-Lock Laser Beam (initial activation + continuous beam timer)
                 player.activeBeamTimer = 1.10f
-                fireValkyrieChargeBeams(player, 42f * mult, enemies, boss, beams, onDirectHit)
+                fireValkyrieChargeBeams(player, 42f * mult, enemies, boss, beams, onBossHit, arenaTop)
             }
             AircraftId.F4U_CORSAIR_X -> {
                 // Massive Piercing Plasma Lance
@@ -428,13 +431,13 @@ object WeaponSystems {
         boss: BossEntity?,
         beams: MutableList<BeamFx>,
         arenaTop: Float = SkyTalonLayout.ARENA_TOP,
-        onDirectHit: (Float, CombatLayer, Float, Float) -> Unit,
+        onBossHit: (Float) -> Unit = {},
     ) {
         if (player.activeBeamTimer <= 0f) return
         player.activeBeamTimer = (player.activeBeamTimer - dt).coerceAtLeast(0f)
         val mult = chargeMultiplier(player.wingmen)
         val dps = 210f * mult
-        fireValkyrieChargeBeams(player, dps * dt, enemies, boss, beams, onDirectHit, arenaTop)
+        fireValkyrieChargeBeams(player, dps * dt, enemies, boss, beams, onBossHit, arenaTop)
     }
 
     private fun fireValkyrieChargeBeams(
@@ -443,7 +446,7 @@ object WeaponSystems {
         enemies: List<EnemyEntity>,
         boss: BossEntity?,
         beams: MutableList<BeamFx>,
-        onDirectHit: (Float, CombatLayer, Float, Float) -> Unit,
+        onBossHit: (Float) -> Unit,
         arenaTop: Float = SkyTalonLayout.ARENA_TOP,
     ) {
         val xs = mutableListOf(player.x)
@@ -468,7 +471,7 @@ object WeaponSystems {
                 damage = tickDamage,
                 enemies = enemies,
                 boss = boss,
-                onHit = onDirectHit,
+                onBossHit = onBossHit,
             )
         }
     }
@@ -481,7 +484,8 @@ object WeaponSystems {
         damage: Float,
         enemies: List<EnemyEntity>,
         boss: BossEntity?,
-        onHit: (Float, CombatLayer, Float, Float) -> Unit,
+        onEnemyHit: () -> Unit = {},
+        onBossHit: (Float) -> Unit = {},
     ) {
         for (e in enemies) {
             if (!e.alive || e.y < yMin || e.y > yMax) continue
@@ -489,12 +493,12 @@ object WeaponSystems {
             if (kotlin.math.abs(e.x - beamX) <= hitRange) {
                 e.hp -= damage
                 e.hitFlashTimer = 0.08f
-                onHit(damage, e.layer, e.x, e.y)
+                onEnemyHit()
             }
         }
         if (boss != null && !boss.isInvulnerable && boss.y >= yMin) {
             if (kotlin.math.abs(boss.x - beamX) <= halfWidth + boss.kind.width * 0.45f) {
-                onHit(damage, CombatLayer.AIR, beamX, boss.y)
+                onBossHit(damage)
             }
         }
     }

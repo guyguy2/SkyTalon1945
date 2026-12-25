@@ -14,6 +14,7 @@ import com.happypuppy.skytalon1945.render.SectorBackdropRenderer
 import com.happypuppy.skytalon1945.render.SkyTalonSprites
 import com.happypuppy.skytalon1945.render.SkyTalonWorldRenderer
 import com.happypuppy.skytalon1945.sim.GamePhase
+import com.happypuppy.skytalon1945.sim.SafeInsets
 import com.happypuppy.skytalon1945.sim.SimEvent
 import com.happypuppy.skytalon1945.sim.SkyTalonConstants
 import com.happypuppy.skytalon1945.sim.SkyTalonEngine
@@ -29,6 +30,7 @@ import com.happypuppy.skytalon1945.ui.StartupSplashController
  */
 class SkyTalonGdxGame(
     private val buildInfo: AppBuildInfo = AppBuildInfo(),
+    private val safeInsetsPxProvider: () -> SafeInsets = { SafeInsets() },
     private val onOpenPrivacyPolicy: () -> Unit = {},
     private val onRateApp: () -> Unit = {},
     private val onFirstFrameRendered: () -> Unit = {},
@@ -109,6 +111,33 @@ class SkyTalonGdxGame(
 
     override fun resize(width: Int, height: Int) {
         viewport.update(width, height, true)
+        syncViewportAndSafeInsets()
+    }
+
+    private fun computeWorldSafeInsets(): SafeInsets {
+        val px = safeInsetsPxProvider()
+        val worldW = viewport.worldWidth
+        val worldH = viewport.worldHeight
+        val screenW = viewport.screenWidth
+        val screenH = viewport.screenHeight
+        val scaleY = if (screenH > 0) worldH / screenH.toFloat() else 0f
+        val scaleX = if (screenW > 0) worldW / screenW.toFloat() else 0f
+        return SafeInsets(
+            top = (px.top * scaleY).coerceIn(0f, worldH * 0.22f),
+            bottom = (px.bottom * scaleY).coerceIn(0f, worldH * 0.18f),
+            left = (px.left * scaleX).coerceIn(0f, worldW * 0.15f),
+            right = (px.right * scaleX).coerceIn(0f, worldW * 0.15f),
+        )
+    }
+
+    private fun syncViewportAndSafeInsets(): SafeInsets {
+        val worldH = viewport.worldHeight
+        val safeInsets = computeWorldSafeInsets()
+        engine.visibleArenaTop = SkyTalonLayout.computeVisibleArenaTop(worldH, safeInsets.top)
+        engine.visibleArenaBottom = SkyTalonLayout.computeVisibleArenaBottom(safeInsets.bottom)
+        inputController.safeBottomInset = safeInsets.bottom
+        ui.updateViewportBounds(worldH, safeInsets)
+        return safeInsets
     }
 
     override fun render() {
@@ -154,42 +183,63 @@ class SkyTalonGdxGame(
         }
 
         audio.syncMusicAndPropLoop(engine.phase, engine.mode, engine.boss, engine.settings, splash.isActive)
-        audio.updateShake(dt, effectiveReducedMotion)
+        if (engine.phase == GamePhase.PLAYING) {
+            audio.updateShake(dt, effectiveReducedMotion)
+        } else if (engine.phase != GamePhase.PAUSED) {
+            audio.resetShake()
+        }
 
+        val safeInsets = syncViewportAndSafeInsets()
         val cam = viewport.camera
-        val baseCamX = viewport.worldWidth * 0.5f
-        val baseCamY = viewport.worldHeight * 0.5f
-        cam.position.set(baseCamX + audio.shakeOffsetX, baseCamY + audio.shakeOffsetY, 0f)
-        cam.update()
-
         val worldW = viewport.worldWidth
         val worldH = viewport.worldHeight
-        val leftX = cam.position.x - worldW * 0.5f
-        val bottomY = cam.position.y - worldH * 0.5f
-        val topY = bottomY + worldH
-        val hudBarY = (topY - SkyTalonLayout.HUD_HEIGHT - 20f).coerceAtLeast(SkyTalonLayout.HUD_BOTTOM)
-        engine.visibleArenaTop = hudBarY - SkyTalonLayout.BOSS_BANNER_HEIGHT
+        val baseCamX = worldW * 0.5f
+        val baseCamY = worldH * 0.5f
+        val unshakenLeftX = 0f
+        val unshakenBottomY = 0f
+        val shakeX = if (engine.phase == GamePhase.PLAYING) audio.shakeOffsetX else 0f
+        val shakeY = if (engine.phase == GamePhase.PLAYING) audio.shakeOffsetY else 0f
 
         Gdx.gl.glClearColor(GameUiPalette.BG_CANVAS.r, GameUiPalette.BG_CANVAS.g, GameUiPalette.BG_CANVAS.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
+        // World passes use shaken camera while anchoring backdrop to unshaken world origin (overscanned)
+        cam.position.set(baseCamX + shakeX, baseCamY + shakeY, 0f)
+        cam.update()
         batch.projectionMatrix = cam.combined
         shapes.projectionMatrix = cam.combined
 
-        renderer.render(
+        renderer.renderWorld(
             batch = batch,
             shapes = shapes,
             sprites = sprites,
             backdrop = backdrop,
             engine = engine,
             input = inputController,
-            ui = ui,
-            splash = splash,
             elapsed = elapsed,
-            leftX = leftX,
-            bottomY = bottomY,
+            leftX = unshakenLeftX,
+            bottomY = unshakenBottomY,
             worldW = worldW,
             worldH = worldH,
+        )
+
+        // HUD, Action Deck, Splash & Modals always render on the unshaken camera (and leave cam unshaken for input unproject)
+        cam.position.set(baseCamX, baseCamY, 0f)
+        cam.update()
+        batch.projectionMatrix = cam.combined
+        shapes.projectionMatrix = cam.combined
+
+        ui.render(
+            batch = batch,
+            shapes = shapes,
+            sprites = sprites,
+            splash = splash,
+            elapsed = elapsed,
+            leftX = unshakenLeftX,
+            bottomY = unshakenBottomY,
+            worldW = worldW,
+            worldH = worldH,
+            safeInsets = safeInsets,
         )
 
         if (!notifiedFirstFrame) {
@@ -213,6 +263,6 @@ class SkyTalonGdxGame(
     }
 
     companion object {
-        const val PRIVACY_POLICY_URL = "https://happypuppyapps.github.io/privacy-policy/"
+        const val PRIVACY_POLICY_URL = "https://guyguy2.github.io/SkyTalon1945/privacy.html"
     }
 }

@@ -141,4 +141,53 @@ class CampaignFairnessTest {
             assertEquals(speed, hypot(vx, vy), 0.1f)
         }
     }
+
+    @Test
+    fun tallScreenVisibleArenaTopAllowsEnemiesAbove856ToFireAndCloudsToWrapAboveTop() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        engine.visibleArenaTop = 1088f
+        repeat(100) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.enemies.clear()
+        engine.projectiles.clear()
+        engine.player.mainGunCooldown = 10f
+
+        val scout = EnemyEntity(
+            id = 8801,
+            kind = EnemyKind.SCOUT,
+            x = 270f,
+            y = 1000f,
+            vx = 0f,
+            vy = 0f,
+            hp = 200f,
+            maxHp = 200f,
+            motion = EnemyMotionPattern.STRAIGHT_DOWN,
+            fireTimer = 0.01f,
+        )
+        engine.enemies.add(scout)
+        engine.update(SkyTalonConstants.FIXED_STEP)
+        assertTrue(
+            "Enemy at y=1000 on 20:9 screen (visibleArenaTop=1088) must fire above hardcoded 856f",
+            engine.projectiles.any { !it.fromPlayer && it.y > 856f },
+        )
+
+        // Cloud wrapping must wrap above visibleArenaTop (1088f), not mid-sky at 856f
+        val cloud = engine.clouds.first()
+        cloud.y = SkyTalonLayout.ARENA_BOTTOM - cloud.size - 10f
+        engine.update(SkyTalonConstants.FIXED_STEP)
+        assertTrue(
+            "Wrapped cloud y=${cloud.y} must appear above visibleArenaTop (1088f)",
+            cloud.y >= 1088f,
+        )
+
+        // Victory flyover must NOT snap a player flying above 804u downward on tall screens
+        engine.player.y = 950f
+        engine.subPhase = MissionSubPhase.VICTORY_FLYOVER
+        engine.subPhaseTimer = 1.0f
+        engine.update(SkyTalonConstants.FIXED_STEP)
+        assertTrue(
+            "VICTORY_FLYOVER must keep player ascending above 950u on 20:9, not snap to 804u (got ${engine.player.y})",
+            engine.player.y >= 950f,
+        )
+    }
 }

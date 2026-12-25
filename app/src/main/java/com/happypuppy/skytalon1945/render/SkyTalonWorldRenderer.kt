@@ -17,8 +17,6 @@ import com.happypuppy.skytalon1945.sim.SkyTalonLayout
 import com.happypuppy.skytalon1945.sim.SkyTalonTypography
 import com.happypuppy.skytalon1945.ui.GameUiPalette
 import com.happypuppy.skytalon1945.ui.GameUiPrimitives
-import com.happypuppy.skytalon1945.ui.SkyTalonHudAndModals
-import com.happypuppy.skytalon1945.ui.StartupSplashController
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -46,15 +44,13 @@ class SkyTalonWorldRenderer {
     private val hurtboxColor = Color(0.97f, 0.98f, 0.99f, 0.92f)
     private val hurtboxRing = Color(0.13f, 0.83f, 0.93f, 0.85f)
 
-    fun render(
+    fun renderWorld(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
         sprites: SkyTalonSprites,
         backdrop: SectorBackdropRenderer,
         engine: SkyTalonEngine,
         input: SkyTalonInputController,
-        ui: SkyTalonHudAndModals,
-        splash: StartupSplashController,
         elapsed: Float,
         leftX: Float,
         bottomY: Float,
@@ -64,8 +60,8 @@ class SkyTalonWorldRenderer {
         // ==================== PASS 1..5: SPRITEBATCH WORLD PASSES ====================
         batch.begin()
 
-        // Pass 1: Sector Backdrop & Carrier Flight Deck
-        backdrop.render(batch, sprites, engine, leftX, bottomY, worldW, worldH)
+        // Pass 1: Sector Backdrop & Carrier Flight Deck (overscanned for camera shake)
+        backdrop.render(batch, sprites, engine, leftX, bottomY, worldW, worldH, overscan = 14f)
 
         // Pass 2: Ground Layer Targets (no ground shadow beneath ground targets)
         for (e in engine.enemies) {
@@ -361,8 +357,6 @@ class SkyTalonWorldRenderer {
             }
             batch.end()
         }
-
-        ui.render(batch, shapes, sprites, splash, elapsed, leftX, bottomY, worldW, worldH)
     }
 
     private fun drawWingman(batch: SpriteBatch, sprites: SkyTalonSprites, x: Float, y: Float) {

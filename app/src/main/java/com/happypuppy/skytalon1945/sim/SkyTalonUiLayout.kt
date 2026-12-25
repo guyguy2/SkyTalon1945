@@ -206,14 +206,14 @@ class HangarModalLayout {
         card.set(cx - CARD_W * 0.5f, cy - CARD_H * 0.5f, CARD_W, CARD_H)
         val top = card.top
 
-        titleCenterY = top - 34f
-        headerStatsCenterY = top - 68f
+        titleCenterY = top - 32f
+        headerStatsCenterY = top - 64f
         headerLeftX = card.x + CARD_PAD
         headerRightX = card.right - CARD_PAD
 
         val innerW = CARD_W - CARD_PAD * 2f
         val tabW = (innerW - TAB_GAP * 2f) / 3f
-        val tabY = top - 134f
+        val tabY = top - 148f
         for (i in 0 until 3) {
             tabRects[i].set(card.x + CARD_PAD + i * (tabW + TAB_GAP), tabY, tabW, TAB_H)
         }
@@ -250,30 +250,30 @@ class HangarModalLayout {
             }
         }
 
-        menuRect.set(card.x + CARD_PAD, card.y + 20f, innerW, MENU_BTN_H)
-        launchRect.set(card.x + CARD_PAD, card.y + 82f, innerW, LAUNCH_BTN_H)
-        statusCenterY = launchRect.top + 18f
+        menuRect.set(card.x + CARD_PAD, card.y + 18f, innerW, MENU_BTN_H)
+        launchRect.set(card.x + CARD_PAD, card.y + 94f, innerW, LAUNCH_BTN_H)
+        statusCenterY = launchRect.top + 24f
     }
 
     companion object {
-        const val CARD_W = 484f
-        const val CARD_H = 776f
+        const val CARD_W = 496f
+        const val CARD_H = 856f
         const val CARD_PAD = 18f
-        const val TAB_H = 48f
-        const val TAB_GAP = 8f
-        const val ROW_H = 84f
-        const val ROW_GAP = 10f
+        const val TAB_H = 64f
+        const val TAB_GAP = 11f
+        const val ROW_H = 88f
+        const val ROW_GAP = 11f
         const val ROW_TEXT_INSET = 12f
         const val ROW_BTN_INSET = 10f
-        const val ROW_TITLE_Y_OFFSET = 58f
+        const val ROW_TITLE_Y_OFFSET = 60f
         const val ROW_SUB_Y_OFFSET = 26f
-        const val ACTION_BTN_H = 50f
+        const val ACTION_BTN_H = 64f
         const val SINGLE_ACTION_BTN_W = 118f
         const val EQUIP_BTN_W = 92f
         const val SELL_BTN_W = 86f
-        const val OWNED_BTN_GAP = 8f
-        const val LAUNCH_BTN_H = 54f
-        const val MENU_BTN_H = 50f
+        const val OWNED_BTN_GAP = 11f
+        const val LAUNCH_BTN_H = 64f
+        const val MENU_BTN_H = 64f
     }
 }
 
@@ -371,22 +371,23 @@ class SkyTalonModalLayouts {
 
         val btnW = TITLE_CARD_W - 48f
         val bx = card.x + 24f
-        var y = card.top - 186f
+        var y = card.top - 204f
         if (hasSave) {
-            titleContinueRect.set(bx, y, btnW, 54f)
-            y -= 66f
+            titleContinueRect.set(bx, y, btnW, 64f)
+            y -= 76f
         } else {
             titleContinueRect.set(0f, 0f, 0f, 0f)
         }
-        titleCampaignRect.set(bx, y, btnW, 54f)
-        y -= 66f
-        titleArcadeRect.set(bx, y, btnW, 52f)
-        y -= 64f
-        titleHowToRect.set(bx, y, btnW, 50f)
-        y -= 62f
-        val halfW = (TITLE_CARD_W - 60f) * 0.5f
-        titleSettingsRect.set(bx, y, halfW, 50f)
-        titleAboutRect.set(card.x + 36f + halfW, y, halfW, 50f)
+        titleCampaignRect.set(bx, y, btnW, 64f)
+        y -= 76f
+        titleArcadeRect.set(bx, y, btnW, 64f)
+        y -= 76f
+        titleHowToRect.set(bx, y, btnW, 64f)
+        y -= 76f
+        val gap = 12f
+        val halfW = (btnW - gap) * 0.5f
+        titleSettingsRect.set(bx, y, halfW, 64f)
+        titleAboutRect.set(bx + halfW + gap, y, halfW, 64f)
     }
 
     fun recomputeAircraftSelect(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
@@ -394,12 +395,12 @@ class SkyTalonModalLayouts {
         val cy = bottomY + worldH * 0.5f
         card.set(cx - AIRCRAFT_CARD_W * 0.5f, cy - AIRCRAFT_CARD_H * 0.5f, AIRCRAFT_CARD_W, AIRCRAFT_CARD_H)
 
-        aircraftTitleY = card.top - 38f
-        aircraftSubtitleY = card.top - 70f
+        aircraftTitleY = card.top - 36f
+        aircraftSubtitleY = card.top - 68f
 
         val pad = AIRCRAFT_CARD_PAD
         val innerW = AIRCRAFT_CARD_W - pad * 2f
-        val rowTop = card.top - 96f
+        val rowTop = card.top - 94f
         for (i in 0 until 3) {
             aircraftCardRects[i].set(
                 card.x + pad,
@@ -409,15 +410,15 @@ class SkyTalonModalLayouts {
             )
         }
 
-        val diffGap = 10f
+        val diffGap = 11f
         val diffW = (innerW - diffGap * 2f) / 3f
-        val diffY = card.y + 168f
+        val diffY = card.y + 178f
         for (i in 0 until 3) {
-            diffRects[i].set(card.x + pad + i * (diffW + diffGap), diffY, diffW, 50f)
+            diffRects[i].set(card.x + pad + i * (diffW + diffGap), diffY, diffW, 64f)
         }
 
-        selectLaunchRect.set(card.x + pad, card.y + 92f, innerW, 56f)
-        selectBackRect.set(card.x + pad, card.y + 24f, innerW, 50f)
+        selectLaunchRect.set(card.x + pad, card.y + 100f, innerW, 64f)
+        selectBackRect.set(card.x + pad, card.y + 24f, innerW, 64f)
     }
 
     fun recomputePause(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
@@ -428,10 +429,10 @@ class SkyTalonModalLayouts {
         modalSubtitleY = card.top - 84f
         val bx = card.x + 24f
         val bw = PAUSE_CARD_W - 48f
-        primaryModalBtn.set(bx, card.y + 248f, bw, 54f)
-        secondaryModalBtn.set(bx, card.y + 182f, bw, 50f)
-        tertiaryModalBtn.set(bx, card.y + 116f, bw, 50f)
-        quaternaryModalBtn.set(bx, card.y + 50f, bw, 50f)
+        primaryModalBtn.set(bx, card.y + 256f, bw, 64f)
+        secondaryModalBtn.set(bx, card.y + 180f, bw, 64f)
+        tertiaryModalBtn.set(bx, card.y + 104f, bw, 64f)
+        quaternaryModalBtn.set(bx, card.y + 28f, bw, 64f)
     }
 
     fun recomputeDebrief(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
@@ -445,8 +446,8 @@ class SkyTalonModalLayouts {
         debriefValueX = card.right - 28f
         val bx = card.x + 24f
         val bw = DEBRIEF_CARD_W - 48f
-        primaryModalBtn.set(bx, card.y + 92f, bw, 54f)
-        secondaryModalBtn.set(bx, card.y + 26f, bw, 50f)
+        primaryModalBtn.set(bx, card.y + 100f, bw, 64f)
+        secondaryModalBtn.set(bx, card.y + 24f, bw, 64f)
     }
 
     fun recomputeEnd(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
@@ -460,35 +461,35 @@ class SkyTalonModalLayouts {
         endStageY = card.top - 216f
         val bx = card.x + 24f
         val bw = END_CARD_W - 48f
-        primaryModalBtn.set(bx, card.y + 94f, bw, 54f)
-        secondaryModalBtn.set(bx, card.y + 28f, bw, 50f)
+        primaryModalBtn.set(bx, card.y + 100f, bw, 64f)
+        secondaryModalBtn.set(bx, card.y + 24f, bw, 64f)
     }
 
     fun recomputeHowToPlay(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - HOW_TO_CARD_W * 0.5f, cy - HOW_TO_CARD_H * 0.5f, HOW_TO_CARD_W, HOW_TO_CARD_H)
-        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
+        topCloseRect.set(card.right - 76f, card.top - 76f, 64f, 64f)
         modalTitleY = topCloseRect.centerY
         howToTextX = card.x + HOW_TO_TEXT_INSET
-        howToFirstLineY = card.top - 100f
-        modalCloseRect.set(card.x + 24f, card.y + 22f, HOW_TO_CARD_W - 48f, 54f)
+        howToFirstLineY = card.top - 114f
+        modalCloseRect.set(card.x + 24f, card.y + 24f, HOW_TO_CARD_W - 48f, 64f)
     }
 
     fun recomputeSettings(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - SETTINGS_CARD_W * 0.5f, cy - SETTINGS_CARD_H * 0.5f, SETTINGS_CARD_W, SETTINGS_CARD_H)
-        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
+        topCloseRect.set(card.right - 76f, card.top - 76f, 64f, 64f)
         modalTitleY = topCloseRect.centerY
         val btnW = SETTINGS_CARD_W - SETTINGS_CARD_PAD * 2f
         val x0 = card.x + SETTINGS_CARD_PAD
-        var y = card.top - 122f
+        var y = card.top - 152f
         for (r in settingsRowRects) {
             r.set(x0, y, btnW, SETTINGS_ROW_H)
             y -= SETTINGS_ROW_STEP
         }
-        setCloseRect.set(x0, card.y + 22f, btnW, 54f)
+        setCloseRect.set(x0, card.y + 24f, btnW, 64f)
     }
 
     fun recomputeResetConfirm(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
@@ -499,15 +500,15 @@ class SkyTalonModalLayouts {
         resetBodyY = card.top - 98f
         val bx = card.x + 24f
         val bw = RESET_CARD_W - 48f
-        resetCancelRect.set(bx, card.y + 92f, bw, 54f)
-        resetConfirmRect.set(bx, card.y + 26f, bw, 50f)
+        resetCancelRect.set(bx, card.y + 100f, bw, 64f)
+        resetConfirmRect.set(bx, card.y + 24f, bw, 64f)
     }
 
     fun recomputeAbout(leftX: Float, bottomY: Float, worldW: Float, worldH: Float) {
         val cx = leftX + worldW * 0.5f
         val cy = bottomY + worldH * 0.5f
         card.set(cx - ABOUT_CARD_W * 0.5f, cy - ABOUT_CARD_H * 0.5f, ABOUT_CARD_W, ABOUT_CARD_H)
-        topCloseRect.set(card.right - 60f, card.top - 60f, 48f, 48f)
+        topCloseRect.set(card.right - 76f, card.top - 76f, 64f, 64f)
 
         aboutLogoBottomY = card.top - 20f - ABOUT_LOGO_SIZE
         aboutNameY = card.top - 142f
@@ -523,18 +524,18 @@ class SkyTalonModalLayouts {
 
         val bx = card.x + 24f
         val bw = ABOUT_CARD_W - 48f
-        aboutPrivacyRect.set(bx, card.y + 152f, bw, 52f)
-        aboutRateRect.set(bx, card.y + 88f, bw, 52f)
-        modalCloseRect.set(bx, card.y + 22f, bw, 54f)
+        aboutPrivacyRect.set(bx, card.y + 176f, bw, 64f)
+        aboutRateRect.set(bx, card.y + 100f, bw, 64f)
+        modalCloseRect.set(bx, card.y + 24f, bw, 64f)
     }
 
     companion object {
-        const val TITLE_CARD_W = 448f
-        const val TITLE_CARD_H_SAVE = 472f
-        const val TITLE_CARD_H_FRESH = 406f
+        const val TITLE_CARD_W = 456f
+        const val TITLE_CARD_H_SAVE = 532f
+        const val TITLE_CARD_H_FRESH = 456f
 
-        const val AIRCRAFT_CARD_W = 484f
-        const val AIRCRAFT_CARD_H = 768f
+        const val AIRCRAFT_CARD_W = 496f
+        const val AIRCRAFT_CARD_H = 796f
         const val AIRCRAFT_CARD_PAD = 18f
         const val AIRCRAFT_ROW_H = 132f
         const val AIRCRAFT_ROW_GAP = 12f
@@ -544,35 +545,35 @@ class SkyTalonModalLayouts {
         const val AIRCRAFT_SUPER_Y_OFFSET = 50f
         const val AIRCRAFT_BOMB_Y_OFFSET = 22f
 
-        const val PAUSE_CARD_W = 420f
-        const val PAUSE_CARD_H = 440f
+        const val PAUSE_CARD_W = 432f
+        const val PAUSE_CARD_H = 468f
 
         const val DEBRIEF_CARD_W = 456f
-        const val DEBRIEF_CARD_H = 496f
+        const val DEBRIEF_CARD_H = 532f
         const val DEBRIEF_ROW_STEP = 40f
 
         const val END_CARD_W = 432f
-        const val END_CARD_H = 444f
+        const val END_CARD_H = 476f
 
-        const val HOW_TO_CARD_W = 488f
-        const val HOW_TO_CARD_H = 602f
+        const val HOW_TO_CARD_W = 492f
+        const val HOW_TO_CARD_H = 640f
         const val HOW_TO_TEXT_INSET = 18f
         const val HOW_TO_LINE_STEP = 46f
 
         const val SETTINGS_CARD_W = 496f
-        const val SETTINGS_CARD_H = 642f
+        const val SETTINGS_CARD_H = 796f
         const val SETTINGS_CARD_PAD = 20f
-        const val SETTINGS_ROW_H = 50f
-        const val SETTINGS_ROW_STEP = 58f
+        const val SETTINGS_ROW_H = 64f
+        const val SETTINGS_ROW_STEP = 76f
         const val SETTINGS_ROW_ICON_OFFSET = 26f
         const val SETTINGS_ROW_TEXT_INSET = 48f
         const val SETTINGS_ROW_VALUE_INSET = 16f
 
         const val RESET_CARD_W = 432f
-        const val RESET_CARD_H = 304f
+        const val RESET_CARD_H = 336f
 
-        const val ABOUT_CARD_W = 464f
-        const val ABOUT_CARD_H = 500f
+        const val ABOUT_CARD_W = 472f
+        const val ABOUT_CARD_H = 540f
         const val ABOUT_LOGO_SIZE = 96f
         const val ABOUT_TRUST_PILL_W = 410f
         const val ABOUT_TRUST_PILL_H = 40f

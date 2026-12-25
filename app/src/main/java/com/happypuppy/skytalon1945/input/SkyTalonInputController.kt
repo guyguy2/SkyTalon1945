@@ -28,6 +28,8 @@ class SkyTalonInputController(
 
     private val scratchVec = Vector2()
 
+    var safeBottomInset: Float = 0f
+
     private var movePointerId: Int = -1
     private var prevMoveWorldX: Float = 0f
     private var prevMoveWorldY: Float = 0f
@@ -64,14 +66,14 @@ class SkyTalonInputController(
             return true
         }
 
-        // Top-right Pause button check
-        if (isPauseButtonHit(wx, wy) || SkyTalonLayout.PAUSE_BUTTON_RECT.contains(wx, wy)) {
+        // Top-right Pause button check (live HUD bounds only; no static 960u dead zone)
+        if (isPauseButtonHit(wx, wy)) {
             onTapWorld(wx, wy)
             return true
         }
 
         // Action Deck buttons (pointer-isolated)
-        val deck = SkyTalonLayout.computeActionDeck(engine.settings.leftHandedDeck)
+        val deck = SkyTalonLayout.computeActionDeck(engine.settings.leftHandedDeck, safeBottomInset)
         when {
             deck.rollButton.contains(wx, wy) -> {
                 queuedRoll = true
@@ -103,7 +105,9 @@ class SkyTalonInputController(
             if (engine.settings.controlScheme == ControlScheme.VIRTUAL_STICK) {
                 stickActive = true
                 stickCenterX = wx.coerceIn(72f, SkyTalonLayout.WORLD_W - 72f)
-                stickCenterY = wy.coerceIn(SkyTalonLayout.ARENA_BOTTOM + 40f, SkyTalonLayout.ARENA_TOP - 80f)
+                val minStickY = engine.visibleArenaBottom + 40f
+                val maxStickY = (engine.visibleArenaTop - 80f).coerceAtLeast(minStickY + 20f)
+                stickCenterY = wy.coerceIn(minStickY, maxStickY)
                 stickKnobX = stickCenterX
                 stickKnobY = stickCenterY
                 stickNormX = 0f

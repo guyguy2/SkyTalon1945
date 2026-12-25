@@ -194,6 +194,8 @@ object CombatSystems {
         enemies: MutableList<EnemyEntity>,
         player: PlayerState,
         projectiles: MutableList<ProjectileEntity>,
+        arenaTop: Float = SkyTalonLayout.ARENA_TOP,
+        arenaBottom: Float = SkyTalonLayout.ARENA_BOTTOM,
     ) {
         val bulletScale = difficulty.bulletSpeedScale * (1f + 0.08f * (arcadeLoop - 1).coerceAtLeast(0))
         val speedCap = BossAiSystem.bulletSpeedCapFor(difficulty)
@@ -227,7 +229,7 @@ object CombatSystems {
                     e.x = (e.baseX + sin(e.age * 2.6f) * 76f).coerceIn(34f, SkyTalonLayout.WORLD_W - 34f)
                 }
                 EnemyMotionPattern.HOVER_STRAFE -> {
-                    val targetY = if (e.kind.isMidBoss) SkyTalonLayout.ARENA_TOP - 135f else SkyTalonLayout.ARENA_TOP - 210f
+                    val targetY = if (e.kind.isMidBoss) arenaTop - 135f else arenaTop - 210f
                     if (e.y > targetY) {
                         e.y -= 105f * dt
                     } else {
@@ -244,12 +246,12 @@ object CombatSystems {
                 }
             }
 
-            if (e.y < SkyTalonLayout.ARENA_BOTTOM - 90f) {
+            if (e.y < arenaBottom - 90f) {
                 e.alive = false
                 continue
             }
 
-            if (e.stunTimer > 0f || e.y > SkyTalonLayout.ARENA_TOP - 20f || e.y < SkyTalonLayout.ARENA_BOTTOM + 30f) {
+            if (e.stunTimer > 0f || e.y > arenaTop - 20f || e.y < arenaBottom + 30f) {
                 continue
             }
 
@@ -342,6 +344,7 @@ object CombatSystems {
         glintChain: Int,
         popups: MutableList<FloatingTextFx>,
         events: MutableList<SimEvent>,
+        arenaBottom: Float = SkyTalonLayout.ARENA_BOTTOM,
         onGrantReward: (scoreAdd: Int, creditAdd: Int, newChain: Int) -> Unit,
     ) {
         var chain = glintChain
@@ -358,7 +361,7 @@ object CombatSystems {
                     pk.powCycleIndex = (pk.powCycleIndex + 1) % PowCycleKind.entries.size
                 }
             }
-            if (pk.y < SkyTalonLayout.ARENA_BOTTOM - 40f) {
+            if (pk.y < arenaBottom - 40f) {
                 pk.alive = false
                 continue
             }

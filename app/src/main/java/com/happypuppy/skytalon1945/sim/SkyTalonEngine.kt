@@ -35,11 +35,12 @@ class SkyTalonEngine(
     var scrollOffset: Float = 0f
     var carrierSlideY: Float = 0f
     var visibleArenaTop: Float = SkyTalonLayout.ARENA_TOP
+    var visibleArenaBottom: Float = SkyTalonLayout.ARENA_BOTTOM
 
     var settings: GameSettings = GameSettings()
     var player: PlayerState = PlayerState()
     var boss: BossEntity? = null
-    var lastDebrief: MissionDebriefStats = MissionDebriefStats()
+    var lastDebrief: MissionDebriefStats = MissionDebriefStats(sector = 0, mission = 0)
 
     val enemies = mutableListOf<EnemyEntity>()
     val projectiles = mutableListOf<ProjectileEntity>()
@@ -70,6 +71,64 @@ class SkyTalonEngine(
 
     // Saved Campaign slot
     private var savedCampaignSlot: CampaignSlot? = null
+
+    // Latched high-refresh-rate inputs (preserved across 0-substep frames on 90/120 Hz phones)
+    private var latchedRoll: Boolean = false
+    private var latchedBomb: Boolean = false
+    private var latchedSuper: Boolean = false
+    private var latchedCycleWeapon: Boolean = false
+    private var latchedDragDx: Float = 0f
+    private var latchedDragDy: Float = 0f
+    private var hasLatchedRelativeDrag: Boolean = false
+
+    // Immutable sortie-start snapshot for clean Pause -> Restart Mission rollback
+    private data class MissionStartSnapshot(
+        val score: Int,
+        val credits: Int,
+        val nextArcadeRollMilestone: Int,
+        val armor: Float,
+        val maxArmor: Float,
+        val phaseShields: Int,
+        val bombs: Int,
+        val wingmen: Int,
+        val rollCoolers: Int,
+        val arcadeRollCharges: Int,
+        val chargeMeter: Float,
+        val rollCooldownTimer: Float,
+        val alwaysTiers: Map<AlwaysWeaponId, Int>,
+        val unlockedSelectable: Set<SelectableWeaponId>,
+        val activeSelectableWeapon: SelectableWeaponId?,
+    )
+
+    private var missionStartSnapshot: MissionStartSnapshot? = null
+
+    private fun clearInputLatches() {
+        latchedRoll = false
+        latchedBomb = false
+        latchedSuper = false
+        latchedCycleWeapon = false
+        latchedDragDx = 0f
+        latchedDragDy = 0f
+        hasLatchedRelativeDrag = false
+    }
+
+    private fun captureMissionStartSnapshot(): MissionStartSnapshot = MissionStartSnapshot(
+        score = score,
+        credits = credits,
+        nextArcadeRollMilestone = nextArcadeRollMilestone,
+        armor = player.armor,
+        maxArmor = player.maxArmor,
+        phaseShields = player.phaseShields,
+        bombs = player.bombs,
+        wingmen = player.wingmen,
+        rollCoolers = player.rollCoolers,
+        arcadeRollCharges = player.arcadeRollCharges,
+        chargeMeter = player.chargeMeter,
+        rollCooldownTimer = player.rollCooldownTimer,
+        alwaysTiers = player.alwaysTiers.toMap(),
+        unlockedSelectable = player.unlockedSelectable.toSet(),
+        activeSelectableWeapon = player.activeSelectableWeapon,
+    )
 
     init {
         initClouds()
@@ -124,6 +183,8 @@ class SkyTalonEngine(
         difficulty = targetDifficulty
         score = 0
         lastRunNewBest = false
+        lastDebrief = MissionDebriefStats(sector = 0, mission = 0)
+        clearInputLatches()
 
         val spec = AircraftCatalog.specFor(aircraftId)
         player = PlayerState(
@@ -188,6 +249,8 @@ class SkyTalonEngine(
     }
 
     fun startMissionSortie() {
+        clearInputLatches()
+        missionStartSnapshot = captureMissionStartSnapshot()
         val def = currentMissionDef()
         currentSector = def.sector
         missionTime = 0f
@@ -207,7 +270,7 @@ class SkyTalonEngine(
         spawnedWaveFlags = BooleanArray(def.waves.size)
 
         player.x = SkyTalonLayout.WORLD_W * 0.5f
-        player.y = 220f
+        player.y = (visibleArenaBottom + 64f).coerceAtLeast(220f)
         player.rollTimer = 0f
         player.invulnTimer = 0.35f
         player.activeBeamTimer = 0f
@@ -226,24 +289,56 @@ class SkyTalonEngine(
         pendingEvents.add(SimEvent.CarrierLaunch)
     }
 
+    fun restartCurrentMission() {
+        val snap = missionStartSnapshot
+        if (snap != null) {
+            score = snap.score
+            credits = snap.credits
+            nextArcadeRollMilestone = snap.nextArcadeRollMilestone
+            player.armor = snap.armor
+            player.maxArmor = snap.maxArmor
+            player.phaseShields = snap.phaseShields
+            player.bombs = snap.bombs
+            player.wingmen = snap.wingmen
+            player.rollCoolers = snap.rollCoolers
+            player.arcadeRollCharges = snap.arcadeRollCharges
+            player.chargeMeter = snap.chargeMeter
+            player.rollCooldownTimer = snap.rollCooldownTimer
+            player.alwaysTiers.clear()
+            player.alwaysTiers.putAll(snap.alwaysTiers)
+            player.unlockedSelectable.clear()
+            player.unlockedSelectable.addAll(snap.unlockedSelectable)
+            player.activeSelectableWeapon = snap.activeSelectableWeapon
+        }
+        startMissionSortie()
+    }
+
     fun pauseGame() {
         if (phase == GamePhase.PLAYING) {
+            clearInputLatches()
             phase = GamePhase.PAUSED
         }
     }
 
     fun resumeGame() {
         if (phase == GamePhase.PAUSED) {
+            clearInputLatches()
             phase = GamePhase.PLAYING
         }
     }
 
     fun returnToMenu() {
+        clearInputLatches()
         phase = GamePhase.READY
     }
 
     fun openHangarShop() {
         if (mode == GameMode.CAMPAIGN && phase == GamePhase.MISSION_DEBRIEF) {
+            if (currentMission < MissionCatalog.CAMPAIGN_MISSIONS.size) {
+                currentMission += 1
+                currentSector = MissionCatalog.campaignMission(currentMission).sector
+            }
+            savedCampaignSlot = buildCampaignSlot()
             phase = GamePhase.HANGAR_SHOP
         }
     }
@@ -311,29 +406,63 @@ class SkyTalonEngine(
         val dt = rawDt.coerceIn(0f, SkyTalonConstants.MAX_FRAME_DT)
         if (phase != GamePhase.PLAYING) {
             accumulator = 0f
+            clearInputLatches()
             return
         }
+
+        // Latch discrete actions and relative drag deltas so 0-substep frames on 90/120 Hz
+        // displays never drop taps or drag travel.
+        if (input.triggerRoll) latchedRoll = true
+        if (input.triggerBomb) latchedBomb = true
+        if (input.triggerSuper) latchedSuper = true
+        if (input.cycleWeapon) latchedCycleWeapon = true
+        if (input.useRelativeDelta) {
+            latchedDragDx += input.moveDx
+            latchedDragDy += input.moveDy
+            hasLatchedRelativeDrag = true
+        } else if (input.moveDx != 0f || input.moveDy != 0f) {
+            latchedDragDx = 0f
+            latchedDragDy = 0f
+            hasLatchedRelativeDrag = false
+        }
+
         accumulator += dt
         var substeps = 0
         var appliedDiscrete = false
         while (accumulator >= SkyTalonConstants.FIXED_STEP && substeps < SkyTalonConstants.MAX_SUBSTEPS) {
             val stepInput = if (!appliedDiscrete) {
                 appliedDiscrete = true
-                input
+                val useRel = hasLatchedRelativeDrag
+                val mdx = if (useRel) latchedDragDx else input.moveDx
+                val mdy = if (useRel) latchedDragDy else input.moveDy
+                val roll = latchedRoll
+                val bomb = latchedBomb
+                val sup = latchedSuper
+                val weap = latchedCycleWeapon
+                clearInputLatches()
+                SimInput(
+                    moveDx = mdx,
+                    moveDy = mdy,
+                    useRelativeDelta = useRel,
+                    triggerRoll = roll,
+                    triggerBomb = bomb,
+                    triggerSuper = sup,
+                    cycleWeapon = weap,
+                )
             } else {
-                input.copy(
+                SimInput(
                     moveDx = if (input.useRelativeDelta) 0f else input.moveDx,
                     moveDy = if (input.useRelativeDelta) 0f else input.moveDy,
-                    triggerRoll = false,
-                    triggerBomb = false,
-                    triggerSuper = false,
-                    cycleWeapon = false,
+                    useRelativeDelta = false,
                 )
             }
             stepSimulation(SkyTalonConstants.FIXED_STEP, stepInput)
             accumulator -= SkyTalonConstants.FIXED_STEP
             substeps++
-            if (phase != GamePhase.PLAYING) break
+            if (phase != GamePhase.PLAYING) {
+                clearInputLatches()
+                break
+            }
         }
     }
 
@@ -344,8 +473,8 @@ class SkyTalonEngine(
         // Update background parallax clouds
         for (c in clouds) {
             c.y -= def.terrainSpeed * c.speedScale * dt
-            if (c.y < SkyTalonLayout.ARENA_BOTTOM - c.size) {
-                c.y = SkyTalonLayout.ARENA_TOP + c.size
+            if (c.y < visibleArenaBottom - c.size) {
+                c.y = visibleArenaTop + c.size
                 c.x = rng.nextRange(36f, SkyTalonLayout.WORLD_W - 36f)
             }
         }
@@ -358,7 +487,8 @@ class SkyTalonEngine(
             subPhaseTimer -= dt
             carrierSlideY -= 190f * dt
             val launchProgress = 1f - (subPhaseTimer / SkyTalonConstants.CARRIER_LAUNCH_DURATION).coerceIn(0f, 1f)
-            player.y = 200f + 70f * launchProgress
+            val baseLaunchY = (visibleArenaBottom + 44f).coerceAtLeast(200f)
+            player.y = baseLaunchY + 70f * launchProgress
             if (subPhaseTimer <= 0f) {
                 subPhase = MissionSubPhase.COMBAT
             }
@@ -369,7 +499,24 @@ class SkyTalonEngine(
         if (subPhase == MissionSubPhase.VICTORY_FLYOVER) {
             subPhaseTimer -= dt
             carrierSlideY += 160f * dt
-            player.y = (player.y + 110f * dt).coerceAtMost(SkyTalonLayout.PLAYER_MAX_Y)
+            val dynamicMaxY = (visibleArenaTop - 52f).coerceAtLeast(SkyTalonLayout.PLAYER_MAX_Y)
+            player.y = (player.y + 110f * dt).coerceAtMost(dynamicMaxY)
+            // Magnet-pull any remaining pickups (e.g. boss / final mid-boss Gold Bullion) so they are collected cleanly
+            val magnetSpeed = 640f * dt
+            for (pk in pickups) {
+                if (!pk.alive) continue
+                val dx = player.x - pk.x
+                val dy = player.y - pk.y
+                val dist = hypot(dx, dy)
+                if (dist <= magnetSpeed) {
+                    pk.x = player.x
+                    pk.y = player.y
+                } else {
+                    pk.x += (dx / dist) * magnetSpeed
+                    pk.y += (dy / dist) * magnetSpeed
+                }
+            }
+            updatePickupsAndCleanup(dt)
             if (subPhaseTimer <= 0f) {
                 completeMission()
             }
@@ -413,14 +560,10 @@ class SkyTalonEngine(
             beams = beams,
             events = pendingEvents,
             arenaTop = visibleArenaTop,
-            onDirectLaserHit = { dmg, layer, hx, hy ->
+            onEnemyLaserHit = { addChargeFromHit() },
+            onBossLaserHit = { dmg ->
                 addChargeFromHit()
-                if (layer == CombatLayer.AIR && boss != null && !boss!!.isInvulnerable &&
-                    abs(hx - boss!!.x) <= boss!!.kind.width * 0.55f &&
-                    abs(hy - boss!!.y) <= boss!!.kind.height * 0.55f
-                ) {
-                    damageBoss(dmg)
-                }
+                damageBoss(dmg)
             },
         )
         WeaponSystems.updateActiveValkyrieBeam(
@@ -430,13 +573,7 @@ class SkyTalonEngine(
             boss = boss,
             beams = beams,
             arenaTop = visibleArenaTop,
-            onDirectHit = { dmg, layer, hx, hy ->
-                if (layer == CombatLayer.AIR && boss != null && !boss!!.isInvulnerable &&
-                    abs(hx - boss!!.x) <= boss!!.kind.width * 0.55f
-                ) {
-                    damageBoss(dmg)
-                }
-            },
+            onBossHit = { dmg -> damageBoss(dmg) },
         )
 
         // Update homing missiles
@@ -446,7 +583,17 @@ class SkyTalonEngine(
         updateProjectiles(dt)
 
         // Update enemies & player collision
-        CombatSystems.updateEnemies(dt, def.terrainSpeed, difficulty, arcadeLoop, enemies, player, projectiles)
+        CombatSystems.updateEnemies(
+            dt = dt,
+            terrainSpeed = def.terrainSpeed,
+            difficulty = difficulty,
+            arcadeLoop = arcadeLoop,
+            enemies = enemies,
+            player = player,
+            projectiles = projectiles,
+            arenaTop = visibleArenaTop,
+            arenaBottom = visibleArenaBottom,
+        )
         checkEnemyBodyCollisions()
 
         // Update Boss AI
@@ -479,6 +626,18 @@ class SkyTalonEngine(
         }
 
         // Update pickups
+        updatePickupsAndCleanup(dt)
+
+        // Check mission completion
+        val allWavesSpawned = spawnedWaveFlags.all { it }
+        if (allWavesSpawned && enemies.isEmpty() && (def.bossKind == null || (bossSpawnedForMission && boss == null))) {
+            subPhase = MissionSubPhase.VICTORY_FLYOVER
+            subPhaseTimer = SkyTalonConstants.VICTORY_FLYOVER_DURATION
+            carrierSlideY = -280f
+        }
+    }
+
+    private fun updatePickupsAndCleanup(dt: Float) {
         CombatSystems.updatePickups(
             dt = dt,
             pickups = pickups,
@@ -488,6 +647,7 @@ class SkyTalonEngine(
             glintChain = missionGlintChain,
             popups = popups,
             events = pendingEvents,
+            arenaBottom = visibleArenaBottom,
             onGrantReward = { pts, cr, newChain ->
                 addScore(pts)
                 credits += cr
@@ -503,14 +663,6 @@ class SkyTalonEngine(
             },
         )
         pickups.removeAll { !it.alive }
-
-        // Check mission completion
-        val allWavesSpawned = spawnedWaveFlags.all { it }
-        if (allWavesSpawned && enemies.isEmpty() && (def.bossKind == null || (bossSpawnedForMission && boss == null))) {
-            subPhase = MissionSubPhase.VICTORY_FLYOVER
-            subPhaseTimer = SkyTalonConstants.VICTORY_FLYOVER_DURATION
-            carrierSlideY = -280f
-        }
     }
 
     private fun updatePlayerMovementAndActions(dt: Float, input: SimInput) {
@@ -531,8 +683,9 @@ class SkyTalonEngine(
             player.y += ny * spec.speed * dt
         }
         player.x = player.x.coerceIn(SkyTalonLayout.PLAYER_MIN_X, SkyTalonLayout.PLAYER_MAX_X)
+        val dynamicMinY = (visibleArenaBottom + 28f).coerceAtLeast(SkyTalonLayout.PLAYER_MIN_Y)
         val dynamicMaxY = (visibleArenaTop - 52f).coerceAtLeast(SkyTalonLayout.PLAYER_MAX_Y)
-        player.y = player.y.coerceIn(SkyTalonLayout.PLAYER_MIN_Y, dynamicMaxY)
+        player.y = player.y.coerceIn(dynamicMinY, dynamicMaxY)
 
         if (input.cycleWeapon) {
             WeaponSystems.cycleSelectableWeapon(player)
@@ -562,13 +715,8 @@ class SkyTalonEngine(
                 projectiles = projectiles,
                 beams = beams,
                 events = pendingEvents,
-                onDirectHit = { dmg, layer, hx, hy ->
-                    if (layer == CombatLayer.AIR && boss != null && !boss!!.isInvulnerable &&
-                        abs(hx - boss!!.x) <= boss!!.kind.width * 0.55f
-                    ) {
-                        damageBoss(dmg)
-                    }
-                },
+                arenaTop = visibleArenaTop,
+                onBossHit = { dmg -> damageBoss(dmg) },
             )
         }
     }
@@ -624,7 +772,7 @@ class SkyTalonEngine(
             p.y += p.vy * dt
             if (p.age >= p.maxAge ||
                 p.x < -40f || p.x > SkyTalonLayout.WORLD_W + 40f ||
-                p.y < SkyTalonLayout.ARENA_BOTTOM - 40f || p.y > visibleArenaTop + 60f
+                p.y < visibleArenaBottom - 40f || p.y > visibleArenaTop + 60f
             ) {
                 p.alive = false
                 continue
@@ -886,7 +1034,7 @@ class SkyTalonEngine(
                 savedCampaignSlot = null
                 phase = GamePhase.VICTORY
             } else {
-                savedCampaignSlot = buildCampaignSlot()
+                savedCampaignSlot = buildCampaignSlot(missionOverride = currentMission + 1)
                 phase = GamePhase.MISSION_DEBRIEF
             }
         } else {
@@ -925,22 +1073,25 @@ class SkyTalonEngine(
         pendingEvents.clear()
     }
 
-    fun buildCampaignSlot(): CampaignSlot = CampaignSlot(
-        sector = MissionCatalog.campaignMission(currentMission).sector,
-        mission = currentMission,
-        aircraftId = selectedAircraft,
-        difficulty = difficulty,
-        score = score,
-        credits = credits,
-        armor = player.armor,
-        phaseShields = player.phaseShields,
-        bombs = player.bombs,
-        wingmen = player.wingmen,
-        rollCoolers = player.rollCoolers,
-        alwaysTiers = player.alwaysTiers.toMap(),
-        unlockedSelectable = player.unlockedSelectable.toSet(),
-        activeSelectableWeapon = player.activeSelectableWeapon,
-    )
+    fun buildCampaignSlot(missionOverride: Int = currentMission): CampaignSlot {
+        val targetMission = missionOverride.coerceIn(1, MissionCatalog.CAMPAIGN_MISSIONS.size)
+        return CampaignSlot(
+            sector = MissionCatalog.campaignMission(targetMission).sector,
+            mission = targetMission,
+            aircraftId = selectedAircraft,
+            difficulty = difficulty,
+            score = score,
+            credits = credits,
+            armor = player.armor,
+            phaseShields = player.phaseShields,
+            bombs = player.bombs,
+            wingmen = player.wingmen,
+            rollCoolers = player.rollCoolers,
+            alwaysTiers = player.alwaysTiers.toMap(),
+            unlockedSelectable = player.unlockedSelectable.toSet(),
+            activeSelectableWeapon = player.activeSelectableWeapon,
+        )
+    }
 
     fun toSavedState(): SavedState = SavedState(
         campaignHighScore = campaignHighScore,

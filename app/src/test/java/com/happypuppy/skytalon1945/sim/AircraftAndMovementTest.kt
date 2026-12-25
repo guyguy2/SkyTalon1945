@@ -121,14 +121,97 @@ class AircraftAndMovementTest {
     fun actionDeckLayoutRespectsMinimumTouchSizesAndLeftHandedSwap() {
         val rightDeck = SkyTalonLayout.computeActionDeck(leftHandedDeck = false)
         val leftDeck = SkyTalonLayout.computeActionDeck(leftHandedDeck = true)
+        val dpPerWorldUnitAt411Dp = 411f / SkyTalonLayout.WORLD_W
 
-        assertTrue(rightDeck.rollButton.w >= 56f && rightDeck.rollButton.h >= 56f)
-        assertTrue(rightDeck.bombButton.w >= 56f && rightDeck.bombButton.h >= 56f)
-        assertTrue(rightDeck.superButton.w >= 56f && rightDeck.superButton.h >= 56f)
-        assertTrue(rightDeck.weapButton.h >= 52f)
+        assertTrue(rightDeck.rollButton.w * dpPerWorldUnitAt411Dp >= 48f && rightDeck.rollButton.h * dpPerWorldUnitAt411Dp >= 48f)
+        assertTrue(rightDeck.bombButton.w * dpPerWorldUnitAt411Dp >= 48f && rightDeck.bombButton.h * dpPerWorldUnitAt411Dp >= 48f)
+        assertTrue(rightDeck.superButton.w * dpPerWorldUnitAt411Dp >= 48f && rightDeck.superButton.h * dpPerWorldUnitAt411Dp >= 48f)
+        assertTrue(rightDeck.weapButton.h * dpPerWorldUnitAt411Dp >= 48f)
+        val rollToBombGap = rightDeck.bombButton.x - (rightDeck.rollButton.x + rightDeck.rollButton.w)
+        val bombToSuperGap = rightDeck.superButton.x - (rightDeck.bombButton.x + rightDeck.bombButton.w)
+        assertTrue("Action button gap $rollToBombGap must be >= 8dp at 411dp", rollToBombGap * dpPerWorldUnitAt411Dp >= 8f)
+        assertTrue("Action button gap $bombToSuperGap must be >= 8dp at 411dp", bombToSuperGap * dpPerWorldUnitAt411Dp >= 8f)
         assertTrue(rightDeck.rollButton.x > rightDeck.weapButton.x)
         assertTrue(leftDeck.rollButton.x < leftDeck.weapButton.x)
-        assertTrue(SkyTalonLayout.PAUSE_BUTTON_RECT.w >= 48f && SkyTalonLayout.PAUSE_BUTTON_RECT.h >= 48f)
+        assertTrue(SkyTalonLayout.PAUSE_BUTTON_RECT.w * dpPerWorldUnitAt411Dp >= 48f && SkyTalonLayout.PAUSE_BUTTON_RECT.h * dpPerWorldUnitAt411Dp >= 48f)
+    }
+
+    @Test
+    fun highRefreshZeroSubstepFramesLatchDiscreteActionsAndRelativeDragDeltas() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        repeat(100) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        assertEquals(MissionSubPhase.COMBAT, engine.subPhase)
+
+        val startX = engine.player.x
+        // First 120 Hz frame (dt = 1/120 < 1/60): executes 0 substeps, must latch roll + relative drag
+        engine.update(1f / 120f, SimInput(moveDx = 24f, useRelativeDelta = true, triggerRoll = true))
+        // Second 120 Hz frame with empty input: reaches 1/60 accumulator and must consume latched inputs
+        engine.update(1f / 120f, SimInput())
+
+        assertTrue("Latched roll from 0-substep 120 Hz frame must fire on next substep", engine.player.isRolling)
+        assertEquals(startX + 24f, engine.player.x, 0.01f)
+    }
+
+    @Test
+    fun restartCurrentMissionRevertsScoreCreditsArmorBombsAndWeaponsToSortieStart() {
+        val engine = SkyTalonEngine()
+        engine.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        val startScore = engine.score
+        val startCredits = engine.credits
+        val startArmor = engine.player.armor
+        val startShields = engine.player.phaseShields
+        val startBombs = engine.player.bombs
+        val startRollCooldown = engine.player.rollCooldownTimer
+
+        // Advance into combat, take damage, spend bomb, earn kills/credits/gold
+        repeat(100) { engine.update(SkyTalonConstants.FIXED_STEP) }
+        engine.player.phaseShields = 0
+        engine.player.armor = 35f
+        engine.update(SkyTalonConstants.FIXED_STEP, SimInput(triggerBomb = true))
+        engine.pickups.add(PickupEntity(PickupKind.GOLD_BULLION, engine.player.x, engine.player.y, glintTimer = 0.05f))
+        engine.update(SkyTalonConstants.FIXED_STEP)
+        assertTrue(engine.score > startScore)
+        assertTrue(engine.credits > startCredits)
+        assertEquals(startBombs - 1, engine.player.bombs)
+
+        // Pause -> Restart Mission must revert all sortie-start state cleanly
+        engine.pauseGame()
+        engine.restartCurrentMission()
+        assertEquals(GamePhase.PLAYING, engine.phase)
+        assertEquals(MissionSubPhase.CARRIER_LAUNCH, engine.subPhase)
+        assertEquals(startScore, engine.score)
+        assertEquals(startCredits, engine.credits)
+        assertEquals(startArmor, engine.player.armor, 0.01f)
+        assertEquals(startShields, engine.player.phaseShields)
+        assertEquals(startBombs, engine.player.bombs)
+        assertEquals(startRollCooldown, engine.player.rollCooldownTimer, 0.01f)
+    }
+
+    @Test
+    fun safeInsetsShiftTopHudPauseAndBottomActionDeckInwardWithoutStaticDeadZone() {
+        // 20:9 Pixel 10 (540 x 1212) with 64u top cutout inset and 32u bottom gesture inset
+        val worldH = 1212f
+        val topInset = 64f
+        val bottomInset = 32f
+        val barY = SkyTalonLayout.computeHudBarY(worldH, topInset)
+        val pauseRect = SkyTalonLayout.computePauseButtonRect(worldH, topInset)
+        val deck = SkyTalonLayout.computeActionDeck(leftHandedDeck = false, bottomInset = bottomInset)
+        val arenaTop = SkyTalonLayout.computeVisibleArenaTop(worldH, topInset)
+        val arenaBottom = SkyTalonLayout.computeVisibleArenaBottom(bottomInset)
+
+        // Top HUD sits cleanly below cutout band
+        assertTrue("HUD top ${barY + SkyTalonLayout.HUD_HEIGHT} must be <= ${worldH - topInset}", barY + SkyTalonLayout.HUD_HEIGHT <= worldH - topInset + 0.01f)
+        assertEquals(barY - SkyTalonLayout.BOSS_BANNER_HEIGHT, arenaTop, 0.01f)
+        // Bottom action buttons sit cleanly above gesture band
+        assertTrue("ROLL button bottom ${deck.rollButton.y} must clear bottomInset ($bottomInset)", deck.rollButton.y >= bottomInset + 8f)
+        assertTrue("WEAP button bottom ${deck.weapButton.y} must clear bottomInset ($bottomInset)", deck.weapButton.y >= bottomInset + 8f)
+        assertEquals(SkyTalonLayout.DECK_HEIGHT + bottomInset, arenaBottom, 0.01f)
+        // F12: Upper-right arena spot (500, 925) must NOT hit live pause rect on 540x1212
+        assertFalse("Point (500, 925) in upper-right arena must not be a pause hit on 20:9", pauseRect.contains(500f, 925f))
+        assertTrue("Live pause rect center must hit pause", pauseRect.contains(pauseRect.centerX, pauseRect.centerY))
+        // F15: Visible arena top formula is pure function of unshaken worldH + topInset (shake invariant)
+        assertEquals(arenaTop, SkyTalonLayout.computeVisibleArenaTop(worldH, topInset), 0.001f)
     }
 
     @Test

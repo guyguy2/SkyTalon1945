@@ -13,6 +13,7 @@ import com.happypuppy.skytalon1945.sim.Difficulty
 import com.happypuppy.skytalon1945.sim.GameMode
 import com.happypuppy.skytalon1945.sim.GamePhase
 import com.happypuppy.skytalon1945.sim.MusicMode
+import com.happypuppy.skytalon1945.sim.SafeInsets
 import com.happypuppy.skytalon1945.sim.SkyTalonConstants
 import com.happypuppy.skytalon1945.sim.SkyTalonCopy
 import com.happypuppy.skytalon1945.sim.SkyTalonEngine
@@ -62,6 +63,11 @@ class SkyTalonHudAndModals(
     private val weapInactiveBg = Color(0.09f, 0.12f, 0.22f, 0.9f)
     private val resetRowBg = Color(0.32f, 0.11f, 0.16f, 0.95f)
 
+    fun updateViewportBounds(worldH: Float, safeInsets: SafeInsets) {
+        val livePause = SkyTalonLayout.computePauseButtonRect(worldH, safeInsets.top)
+        pauseBtnRect.set(livePause.x, livePause.y, livePause.w, livePause.h)
+    }
+
     fun isPauseTap(wx: Float, wy: Float): Boolean =
         pauseBtnRect.contains(wx, wy)
 
@@ -78,36 +84,42 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        safeInsets: SafeInsets = SafeInsets(),
     ) {
         val font = sprites.font
+        val modalBottomY = bottomY + safeInsets.bottom
+        val modalWorldH = (worldH - safeInsets.top - safeInsets.bottom).coerceAtLeast(1f)
 
         // 1. In-Game Happy Puppy + Sky Talon 1945 Intro Splash
         if (splash.isActive || engine.phase == GamePhase.INTRO) {
+            if (splash.isRevealingUnderlying) {
+                renderTitle(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            }
             renderIntroSplash(batch, shapes, sprites, splash, leftX, bottomY, worldW, worldH)
             return
         }
 
         // 2. Gameplay HUD + Boss Banner + Bottom Action Deck
         if (engine.phase == GamePhase.PLAYING || engine.phase == GamePhase.PAUSED) {
-            renderGameplayHudAndDeck(batch, shapes, font, elapsed, leftX, bottomY, worldW, worldH)
+            renderGameplayHudAndDeck(batch, shapes, font, elapsed, leftX, bottomY, worldW, worldH, safeInsets)
         }
 
         // 3. Sub-modals take priority over underlying phase overlays
         when (subModal) {
             ActiveSubModal.HOW_TO_PLAY -> {
-                renderHowToPlay(batch, shapes, font, leftX, bottomY, worldW, worldH)
+                renderHowToPlay(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
                 return
             }
             ActiveSubModal.SETTINGS -> {
-                renderSettings(batch, shapes, font, leftX, bottomY, worldW, worldH)
+                renderSettings(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
                 return
             }
             ActiveSubModal.RESET_CONFIRM -> {
-                renderResetConfirm(batch, shapes, font, leftX, bottomY, worldW, worldH)
+                renderResetConfirm(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
                 return
             }
             ActiveSubModal.ABOUT -> {
-                renderAbout(batch, shapes, sprites, leftX, bottomY, worldW, worldH)
+                renderAbout(batch, shapes, sprites, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
                 return
             }
             ActiveSubModal.NONE -> Unit
@@ -115,13 +127,13 @@ class SkyTalonHudAndModals(
 
         // 4. Primary phase modals
         when (engine.phase) {
-            GamePhase.READY -> renderTitle(batch, shapes, font, leftX, bottomY, worldW, worldH)
-            GamePhase.AIRCRAFT_SELECT -> renderAircraftSelect(batch, shapes, sprites, leftX, bottomY, worldW, worldH)
-            GamePhase.PAUSED -> renderPauseModal(batch, shapes, font, leftX, bottomY, worldW, worldH)
-            GamePhase.MISSION_DEBRIEF -> renderDebriefModal(batch, shapes, font, leftX, bottomY, worldW, worldH)
-            GamePhase.HANGAR_SHOP -> hangarOverlay.render(batch, shapes, font, layout, leftX, bottomY, worldW, worldH)
-            GamePhase.VICTORY -> renderEndModal(batch, shapes, font, isVictory = true, leftX, bottomY, worldW, worldH)
-            GamePhase.GAME_OVER -> renderEndModal(batch, shapes, font, isVictory = false, leftX, bottomY, worldW, worldH)
+            GamePhase.READY -> renderTitle(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.AIRCRAFT_SELECT -> renderAircraftSelect(batch, shapes, sprites, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.PAUSED -> renderPauseModal(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.MISSION_DEBRIEF -> renderDebriefModal(batch, shapes, font, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.HANGAR_SHOP -> hangarOverlay.render(batch, shapes, font, layout, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.VICTORY -> renderEndModal(batch, shapes, font, isVictory = true, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
+            GamePhase.GAME_OVER -> renderEndModal(batch, shapes, font, isVictory = false, leftX, bottomY, worldW, worldH, modalBottomY, modalWorldH)
             GamePhase.INTRO, GamePhase.PLAYING -> Unit
         }
     }
@@ -146,14 +158,18 @@ class SkyTalonHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.setColor(GameUiPalette.BG_CANVAS.r, GameUiPalette.BG_CANVAS.g, GameUiPalette.BG_CANVAS.b, bgAlpha)
         shapes.rect(leftX, bottomY, worldW, worldH)
-        // Progress bar
-        val barW = 240f
-        val barH = 8f
-        shapes.setColor(0.17f, 0.23f, 0.36f, fgAlpha)
-        shapes.rect(cx - barW * 0.5f, cy - 170f, barW, barH)
-        shapes.setColor(GameUiPalette.ACCENT_PRIMARY.r, GameUiPalette.ACCENT_PRIMARY.g, GameUiPalette.ACCENT_PRIMARY.b, fgAlpha)
-        shapes.rect(cx - barW * 0.5f, cy - 170f, barW * splash.progress, barH)
+        if (fgAlpha > 0.001f) {
+            // Progress bar
+            val barW = 240f
+            val barH = 8f
+            shapes.setColor(0.17f, 0.23f, 0.36f, fgAlpha)
+            shapes.rect(cx - barW * 0.5f, cy - 170f, barW, barH)
+            shapes.setColor(GameUiPalette.ACCENT_PRIMARY.r, GameUiPalette.ACCENT_PRIMARY.g, GameUiPalette.ACCENT_PRIMARY.b, fgAlpha)
+            shapes.rect(cx - barW * 0.5f, cy - 170f, barW * splash.progress, barH)
+        }
         shapes.end()
+
+        if (fgAlpha <= 0.001f) return
 
         batch.begin()
         val logo = sprites.happyPuppyLogo
@@ -187,20 +203,21 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        safeInsets: SafeInsets,
     ) {
-        val deck = SkyTalonLayout.computeActionDeck(engine.settings.leftHandedDeck)
+        val deck = SkyTalonLayout.computeActionDeck(engine.settings.leftHandedDeck, safeInsets.bottom)
         val p = engine.player
         val def = engine.currentMissionDef()
         val boss = engine.boss
         val topY = bottomY + worldH
-        val barH = SkyTalonLayout.HUD_HEIGHT
-        val barY = (topY - barH - 20f).coerceAtLeast(SkyTalonLayout.HUD_BOTTOM)
-        pauseBtnRect.set(SkyTalonLayout.PAUSE_BTN_X, barY + (barH - SkyTalonLayout.PAUSE_BTN_SIZE) * 0.5f, SkyTalonLayout.PAUSE_BTN_SIZE, SkyTalonLayout.PAUSE_BTN_SIZE)
+        val barY = SkyTalonLayout.computeHudBarY(worldH, safeInsets.top)
+        val livePause = SkyTalonLayout.computePauseButtonRect(worldH, safeInsets.top)
+        pauseBtnRect.set(livePause.x, livePause.y, livePause.w, livePause.h)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Top Option A HUD bar anchored cleanly at the top of the viewport (respecting cutout margin)
+        // Top Option A HUD bar anchored below top safe cutout/system bar inset
         shapes.color = GameUiPalette.SURFACE_HUD
         shapes.rect(leftX, barY, worldW, topY - barY)
         shapes.color = GameUiPalette.BORDER_SUBTLE
@@ -209,7 +226,7 @@ class SkyTalonHudAndModals(
         // Armor bar inside HUD
         val armorRatio = (p.armor / p.maxArmor).coerceIn(0f, 1f)
         val armorBarX = 16f
-        val armorBarY = barY + 10f
+        val armorBarY = barY + 12f
         val armorBarW = 152f
         val armorBarH = 12f
         GameUiPrimitives.drawRoundedRectFilled(shapes, armorBarX, armorBarY, armorBarW, armorBarH, 4f, GameUiPalette.SURFACE_ELEVATED)
@@ -225,12 +242,12 @@ class SkyTalonHudAndModals(
         // Phase Shield pips (0..5)
         for (i in 0 until SkyTalonConstants.MAX_PHASE_SHIELDS) {
             val pipX = 180f + i * 18f
-            val pipY = barY + 10f
+            val pipY = barY + 12f
             shapes.color = if (i < p.phaseShields) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
             shapes.rect(pipX, pipY, 13f, 12f)
         }
 
-        // Pause button (Tier 1 icon-only >= 48x48)
+        // Pause button (Tier 1 icon-only >= 48dp on 411dp phones)
         GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
         SkyTalonUiIcons.drawPauseIcon(shapes, pauseBtnRect.centerX, pauseBtnRect.centerY, GameUiPalette.TEXT_PRIMARY, scale = 1.0f)
 
@@ -253,11 +270,12 @@ class SkyTalonHudAndModals(
             shapes.rect(barX + barW * 0.5f - 1.5f, bFillY - 2f, 3f, bFillH + 4f)
         }
 
-        // Bottom Action & Telemetry Deck (y = 0..148)
+        // Bottom Action & Telemetry Deck (lifted above bottom gesture inset)
+        val deckTopY = deck.deckBounds.y + deck.deckBounds.h
         shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.rect(leftX, bottomY, worldW, SkyTalonLayout.DECK_HEIGHT - bottomY)
+        shapes.rect(leftX, bottomY, worldW, deckTopY - bottomY)
         shapes.color = GameUiPalette.BORDER_SUBTLE
-        shapes.rect(leftX, SkyTalonLayout.DECK_TOP - 2f, worldW, 2f)
+        shapes.rect(leftX, deckTopY - 2f, worldW, 2f)
 
         // Charge meter inside telemetry area
         val tel = deck.telemetryArea
@@ -308,10 +326,10 @@ class SkyTalonHudAndModals(
 
         // Text layer
         batch.begin()
-        val hudTextY = barY + 46f
+        val hudTextY = barY + 50f
         GameUiPrimitives.drawLeftText(batch, font, layout, "SCORE ${engine.score}", 16f, hudTextY, SkyTalonTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY)
         val rightStat = if (engine.mode == GameMode.CAMPAIGN) "CR ${engine.credits}" else "HI ${maxOf(engine.arcadeHighScore, engine.score)}"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, rightStat, 290f, hudTextY, SkyTalonTypography.HUD_STAT, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, rightStat, 280f, hudTextY, SkyTalonTypography.HUD_STAT, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawRightText(batch, font, layout, def.code, SkyTalonLayout.PAUSE_BTN_X - 12f, hudTextY, SkyTalonTypography.HUD_STAT, GameUiPalette.ACCENT_PRIMARY)
 
         // Boss callsign label
@@ -382,10 +400,12 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
         val hasSave = engine.hasSavedCampaign()
-        modals.recomputeTitle(leftX, bottomY, worldW, worldH, hasSave)
+        modals.recomputeTitle(leftX, modalBottomY, worldW, modalWorldH, hasSave)
         val iconAndGap = SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP
         val howToStartX = measureButtonWithIconStartX(modals.titleHowToRect, font, "HOW TO PLAY", SkyTalonTypography.SECONDARY_BUTTON)
         val settingsStartX = measureButtonWithIconStartX(modals.titleSettingsRect, font, "SETTINGS", SkyTalonTypography.SECONDARY_BUTTON)
@@ -462,9 +482,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeAircraftSelect(leftX, bottomY, worldW, worldH)
+        modals.recomputeAircraftSelect(leftX, modalBottomY, worldW, modalWorldH)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
@@ -572,9 +594,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputePause(leftX, bottomY, worldW, worldH)
+        modals.recomputePause(leftX, modalBottomY, worldW, modalWorldH)
         val iconAndGap = SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP
         val restartStartX = measureButtonWithIconStartX(modals.secondaryModalBtn, font, "RESTART MISSION", SkyTalonTypography.SECONDARY_BUTTON)
         val settingsStartX = measureButtonWithIconStartX(modals.tertiaryModalBtn, font, "SETTINGS", SkyTalonTypography.SECONDARY_BUTTON)
@@ -620,9 +644,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeDebrief(leftX, bottomY, worldW, worldH)
+        modals.recomputeDebrief(leftX, modalBottomY, worldW, modalWorldH)
         val menuStartX = measureButtonWithIconStartX(modals.secondaryModalBtn, font, "MAIN MENU", SkyTalonTypography.SECONDARY_BUTTON)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_SUCCESS)
 
@@ -673,9 +699,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeEnd(leftX, bottomY, worldW, worldH)
+        modals.recomputeEnd(leftX, modalBottomY, worldW, modalWorldH)
         val menuStartX = measureButtonWithIconStartX(modals.secondaryModalBtn, font, "MAIN MENU", SkyTalonTypography.SECONDARY_BUTTON)
         val border = if (isVictory) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, border)
@@ -721,9 +749,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeHowToPlay(leftX, bottomY, worldW, worldH)
+        modals.recomputeHowToPlay(leftX, modalBottomY, worldW, modalWorldH)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
         GameUiPrimitives.enableAlphaBlend()
@@ -752,9 +782,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeSettings(leftX, bottomY, worldW, worldH)
+        modals.recomputeSettings(leftX, modalBottomY, worldW, modalWorldH)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
         val s = engine.settings
@@ -827,9 +859,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeResetConfirm(leftX, bottomY, worldW, worldH)
+        modals.recomputeResetConfirm(leftX, modalBottomY, worldW, modalWorldH)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_DANGER)
 
         GameUiPrimitives.enableAlphaBlend()
@@ -854,9 +888,11 @@ class SkyTalonHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        modalBottomY: Float = bottomY,
+        modalWorldH: Float = worldH,
     ) {
         val cx = leftX + worldW * 0.5f
-        modals.recomputeAbout(leftX, bottomY, worldW, worldH)
+        modals.recomputeAbout(leftX, modalBottomY, worldW, modalWorldH)
         val iconAndGap = SkyTalonTypography.BUTTON_ICON_W + SkyTalonTypography.BUTTON_ICON_GAP
         val privacyStartX = measureButtonWithIconStartX(modals.aboutPrivacyRect, sprites.font, "PRIVACY POLICY", SkyTalonTypography.SECONDARY_BUTTON)
         val rateStartX = measureButtonWithIconStartX(modals.aboutRateRect, sprites.font, "RATE ON GOOGLE PLAY", SkyTalonTypography.SECONDARY_BUTTON)
@@ -1060,7 +1096,7 @@ class SkyTalonHudAndModals(
             }
             modals.secondaryModalBtn.contains(wx, wy) -> {
                 onPlayClickSfx()
-                engine.startMissionSortie()
+                engine.restartCurrentMission()
                 return true
             }
             modals.tertiaryModalBtn.contains(wx, wy) -> {

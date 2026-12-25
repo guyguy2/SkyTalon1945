@@ -181,6 +181,7 @@ class BossTransformAndGoldGlintTest {
         repeat(120) { engine.update(SkyTalonConstants.FIXED_STEP) }
         assertEquals(GamePhase.MISSION_DEBRIEF, engine.phase)
         assertEquals(def.missionNumber, engine.lastDebrief.mission)
+        assertTrue("Boss Gold Bullion drop must be collected during VICTORY_FLYOVER", engine.lastDebrief.goldBarsCollected >= 1)
     }
 
     @Test

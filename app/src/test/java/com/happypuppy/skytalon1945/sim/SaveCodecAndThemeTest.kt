@@ -1,5 +1,7 @@
 package com.happypuppy.skytalon1945.sim
 
+import com.happypuppy.skytalon1945.ui.StartupSplashController
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -209,5 +211,88 @@ class SaveCodecAndThemeTest {
         assertEquals(GameMode.ARCADE_1945, engine.mode)
         engine.returnToMenu()
         assertEquals(GamePhase.READY, engine.phase)
+    }
+
+    @Test
+    fun campaignContinueTracksUnclearedMissionOneAndClearedMissionThreeAcrossColdRestart() {
+        // Case 1: Start Campaign M1 -> pause -> menu -> continue -> launch must stay on M1 (not skip to M2)
+        val fresh = SkyTalonEngine()
+        fresh.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        fresh.pauseGame()
+        fresh.returnToMenu()
+        assertEquals("S1-M1", fresh.savedCampaignSummary())
+        assertTrue(fresh.continueCampaign())
+        assertEquals(GamePhase.HANGAR_SHOP, fresh.phase)
+        assertEquals(1, fresh.currentMission)
+        fresh.startMissionSortie()
+        assertEquals(1, fresh.currentMission)
+
+        // Case 2: Clear M3 -> save -> decode into fresh engine -> continue -> launch must start M4
+        val prog = SkyTalonEngine()
+        prog.startNewGame(GameMode.CAMPAIGN, AircraftId.P38_VALKYRIE, Difficulty.VETERAN)
+        prog.currentMission = 3
+        prog.startMissionSortie()
+        repeat(95) { prog.update(SkyTalonConstants.FIXED_STEP) }
+        prog.player.invulnTimer = 60f
+        // Advance until all M3 waves have spawned, then wipe enemies to trigger victory flyover
+        repeat(1500) { prog.update(SkyTalonConstants.FIXED_STEP) }
+        prog.enemies.clear()
+        prog.update(SkyTalonConstants.FIXED_STEP)
+        assertEquals(MissionSubPhase.VICTORY_FLYOVER, prog.subPhase)
+        repeat(120) { prog.update(SkyTalonConstants.FIXED_STEP) }
+        assertEquals(GamePhase.MISSION_DEBRIEF, prog.phase)
+        assertEquals(3, prog.lastDebrief.mission)
+        assertEquals("S1-M4", prog.savedCampaignSummary())
+
+        val encoded = SkyTalonSaveCodec.encode(prog.toSavedState())
+        val restored = SkyTalonEngine()
+        restored.applySavedState(SkyTalonSaveCodec.decode(encoded))
+        assertEquals("S1-M4", restored.savedCampaignSummary())
+        assertTrue(restored.continueCampaign())
+        assertEquals(GamePhase.HANGAR_SHOP, restored.phase)
+        assertEquals(4, restored.currentMission)
+        restored.startMissionSortie()
+        assertEquals(4, restored.currentMission)
+    }
+
+    @Test
+    fun filledAccentButtonDarkTextMeetsWcagContrastAndHangarSureUsesBgCanvas() {
+        val accents = listOf(
+            ThemeContrastSpec.ACCENT_PRIMARY_HEX,
+            ThemeContrastSpec.ACCENT_WARN_HEX,
+            ThemeContrastSpec.ACCENT_DANGER_HEX,
+            ThemeContrastSpec.ACCENT_SUCCESS_HEX,
+        )
+        for (accent in accents) {
+            val ratio = ThemeContrastSpec.contrastRatio(ThemeContrastSpec.BG_CANVAS_HEX, accent)
+            assertTrue("BG_CANVAS on accent 0x${accent.toString(16)} contrast $ratio < 4.5", ratio >= 4.5)
+        }
+        val badRatio = ThemeContrastSpec.contrastRatio(ThemeContrastSpec.TEXT_PRIMARY_HEX, ThemeContrastSpec.ACCENT_DANGER_HEX)
+        assertTrue("TEXT_PRIMARY on ACCENT_DANGER is intentionally low contrast ($badRatio < 4.5)", badRatio < 4.5)
+
+        val hangarFile = listOf(
+            File("src/main/java/com/happypuppy/skytalon1945/ui/HangarShopOverlay.kt"),
+            File("app/src/main/java/com/happypuppy/skytalon1945/ui/HangarShopOverlay.kt"),
+        ).first { it.exists() }.readText()
+        assertTrue(
+            "HangarShopOverlay SURE? confirmation must render text in BG_CANVAS on ACCENT_DANGER",
+            hangarFile.contains("if (pendingSellConfirm == w) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY"),
+        )
+    }
+
+    @Test
+    fun startupSplashEntersRevealingUnderlyingPhaseBeforeFinishing() {
+        val splash = StartupSplashController()
+        var sawRevealWhileActive = false
+        repeat(60) {
+            splash.step(0.03f, reducedMotion = false)
+            if (splash.isActive && splash.isRevealingUnderlying) {
+                sawRevealWhileActive = true
+                assertEquals(0f, splash.contentAlpha, 0.001f)
+                assertTrue(splash.backdropAlpha > 0f && splash.backdropAlpha < 1f)
+            }
+        }
+        assertTrue("Splash must enter isRevealingUnderlying while still active", sawRevealWhileActive)
+        assertFalse(splash.isActive)
     }
 }

@@ -33,8 +33,8 @@ data class SkyTalonIconControlSpec(
 )
 
 object SkyTalonUiControls {
-    const val MIN_TOUCH_TARGET: Float = 48f
-    const val MIN_GAP: Float = 8f
+    const val MIN_TOUCH_TARGET: Float = 64f
+    const val MIN_GAP: Float = 11f
 
     fun controlsForViewport(worldW: Float = 540f, worldH: Float = 960f): List<SkyTalonIconControlSpec> {
         val m = SkyTalonModalLayouts()

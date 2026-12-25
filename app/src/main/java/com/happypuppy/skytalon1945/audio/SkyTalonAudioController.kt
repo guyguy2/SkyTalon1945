@@ -261,6 +261,12 @@ class SkyTalonAudioController : Disposable {
         currentMusic?.let { if (it.isPlaying) it.pause() }
     }
 
+    fun resetShake() {
+        trauma = 0f
+        shakeOffsetX = 0f
+        shakeOffsetY = 0f
+    }
+
     fun updateShake(dt: Float, reducedMotion: Boolean) {
         if (reducedMotion || trauma <= 0.001f) {
             trauma = 0f
