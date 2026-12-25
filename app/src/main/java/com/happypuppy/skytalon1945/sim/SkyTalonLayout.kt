@@ -72,10 +72,14 @@ object SkyTalonLayout {
     const val DECK_HEIGHT = 148f
 
     const val ACTION_BTN_SIZE = 60f
+    const val ACTION_BTN_W = 78f
+    const val ACTION_BTN_H = 60f
     const val ACTION_BTN_GAP = 10f
     const val DECK_EDGE_MARGIN = 20f
-    const val WEAP_BTN_W = 148f
+    const val WEAP_BTN_W = 164f
     const val WEAP_BTN_H = 54f
+    const val TELEMETRY_W = 240f
+    const val TELEMETRY_H = 54f
 
     const val VIRTUAL_STICK_DIAMETER = 110f
     const val VIRTUAL_STICK_RADIUS = 55f
@@ -90,16 +94,16 @@ object SkyTalonLayout {
         val actionY = 18f
         val weapY = 18f
 
-        // 3 action buttons: ROLL, BOMB, SUPER (each >= 56x56, spacing >= 8, edge margin >= 20)
-        val groupW = ACTION_BTN_SIZE * 3f + ACTION_BTN_GAP * 2f // 200 u
+        // 3 action buttons: ROLL, BOMB, SUPER (each 78x60 >= 56x56, spacing 10 >= 8, edge margin 20)
+        val groupW = ACTION_BTN_W * 3f + ACTION_BTN_GAP * 2f // 254 u
         return if (!leftHandedDeck) {
             // Right-Handed: telemetry + WEAP on left, ROLL/BOMB/SUPER on right
             val startX = WORLD_W - DECK_EDGE_MARGIN - groupW
-            val roll = SimRect(startX, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
-            val bomb = SimRect(startX + ACTION_BTN_SIZE + ACTION_BTN_GAP, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
-            val sup = SimRect(startX + (ACTION_BTN_SIZE + ACTION_BTN_GAP) * 2f, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
+            val roll = SimRect(startX, actionY, ACTION_BTN_W, ACTION_BTN_H)
+            val bomb = SimRect(startX + ACTION_BTN_W + ACTION_BTN_GAP, actionY, ACTION_BTN_W, ACTION_BTN_H)
+            val sup = SimRect(startX + (ACTION_BTN_W + ACTION_BTN_GAP) * 2f, actionY, ACTION_BTN_W, ACTION_BTN_H)
             val weap = SimRect(DECK_EDGE_MARGIN, weapY, WEAP_BTN_W, WEAP_BTN_H)
-            val telemetry = SimRect(DECK_EDGE_MARGIN, 80f, 220f, 54f)
+            val telemetry = SimRect(DECK_EDGE_MARGIN, 80f, TELEMETRY_W, TELEMETRY_H)
             ActionDeckLayout(
                 deckBounds = deckBounds,
                 rollButton = roll,
@@ -113,11 +117,11 @@ object SkyTalonLayout {
         } else {
             // Left-Handed: ROLL/BOMB/SUPER on left, telemetry + WEAP on right
             val startX = DECK_EDGE_MARGIN
-            val roll = SimRect(startX, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
-            val bomb = SimRect(startX + ACTION_BTN_SIZE + ACTION_BTN_GAP, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
-            val sup = SimRect(startX + (ACTION_BTN_SIZE + ACTION_BTN_GAP) * 2f, actionY, ACTION_BTN_SIZE, ACTION_BTN_SIZE)
+            val roll = SimRect(startX, actionY, ACTION_BTN_W, ACTION_BTN_H)
+            val bomb = SimRect(startX + ACTION_BTN_W + ACTION_BTN_GAP, actionY, ACTION_BTN_W, ACTION_BTN_H)
+            val sup = SimRect(startX + (ACTION_BTN_W + ACTION_BTN_GAP) * 2f, actionY, ACTION_BTN_W, ACTION_BTN_H)
             val weap = SimRect(WORLD_W - DECK_EDGE_MARGIN - WEAP_BTN_W, weapY, WEAP_BTN_W, WEAP_BTN_H)
-            val telemetry = SimRect(WORLD_W - DECK_EDGE_MARGIN - 220f, 80f, 220f, 54f)
+            val telemetry = SimRect(WORLD_W - DECK_EDGE_MARGIN - TELEMETRY_W, 80f, TELEMETRY_W, TELEMETRY_H)
             ActionDeckLayout(
                 deckBounds = deckBounds,
                 rollButton = roll,

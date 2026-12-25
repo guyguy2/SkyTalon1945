@@ -6,12 +6,14 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.skytalon1945.sim.AlwaysWeaponId
 import com.happypuppy.skytalon1945.sim.DefenseItemId
+import com.happypuppy.skytalon1945.sim.HangarModalLayout
 import com.happypuppy.skytalon1945.sim.HangarShop
 import com.happypuppy.skytalon1945.sim.HangarTab
 import com.happypuppy.skytalon1945.sim.SelectableWeaponId
 import com.happypuppy.skytalon1945.sim.ShopActionResult
 import com.happypuppy.skytalon1945.sim.SkyTalonConstants
 import com.happypuppy.skytalon1945.sim.SkyTalonEngine
+import com.happypuppy.skytalon1945.sim.SkyTalonTypography
 
 /**
  * Tabbed Mercenary Hangar Shop modal (ALWAYS-ON / ORDNANCE / DEFENSE)
@@ -26,16 +28,21 @@ class HangarShopOverlay(
     private var statusMessage: String = "GEAR UP FOR NEXT SORTIE"
     private var pendingSellConfirm: SelectableWeaponId? = null
 
-    private val cardRect = HitRect()
-    private val tabRects = Array(3) { HitRect() }
-    private val rowActionRects = Array(5) { HitRect() }
-    private val rowSellRects = Array(5) { HitRect() }
-    private val launchRect = HitRect()
-    private val menuRect = HitRect()
+    private val modalLayout = HangarModalLayout()
 
     fun resetBanner() {
         statusMessage = "GEAR UP FOR NEXT SORTIE"
         pendingSellConfirm = null
+    }
+
+    private fun computeOwnedOrdnanceMask(): Int {
+        var mask = 0
+        for (i in SelectableWeaponId.entries.indices) {
+            if (SelectableWeaponId.entries[i] in engine.player.unlockedSelectable) {
+                mask = mask or (1 shl i)
+            }
+        }
+        return mask
     }
 
     fun render(
@@ -49,10 +56,16 @@ class HangarShopOverlay(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 420f
-        val cardH = 740f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
+        val ownedMask = computeOwnedOrdnanceMask()
+        modalLayout.recompute(leftX, bottomY, worldW, worldH, activeTab, ownedMask)
+
+        val cardRect = modalLayout.card
+        val tabRects = modalLayout.tabRects
+        val rowRects = modalLayout.rowRects
+        val rowActionRects = modalLayout.rowActionRects
+        val rowSellRects = modalLayout.rowSellRects
+        val launchRect = modalLayout.launchRect
+        val menuRect = modalLayout.menuRect
 
         GameUiPrimitives.drawModalBackdropAndCard(
             shapes = shapes,
@@ -64,23 +77,11 @@ class HangarShopOverlay(
             accentBorder = GameUiPalette.ACCENT_WARN,
         )
 
-        val tabW = (cardW - 48f - 16f) / 3f
-        val tabY = cardRect.y + cardH - 134f
-        for (i in HangarTab.entries.indices) {
-            tabRects[i].set(cardRect.x + 24f + i * (tabW + 8f), tabY, tabW, 48f)
-        }
-
-        val listTop = tabY - 14f
         val rowCount = when (activeTab) {
             HangarTab.ALWAYS_ON -> AlwaysWeaponId.entries.size
             HangarTab.ORDNANCE -> SelectableWeaponId.entries.size
             HangarTab.DEFENSE -> DefenseItemId.entries.size
         }
-        val rowH = 82f
-        val rowGap = 10f
-
-        launchRect.set(cardRect.x + 24f, cardRect.y + 78f, cardW - 48f, 54f)
-        menuRect.set(cardRect.x + 24f, cardRect.y + 18f, cardW - 48f, 48f)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -94,13 +95,13 @@ class HangarShopOverlay(
 
         // Item rows
         for (i in 0 until rowCount) {
-            val ry = listTop - (i + 1) * rowH - i * rowGap
+            val row = rowRects[i]
             GameUiPrimitives.drawRoundedRectFilled(
                 shapes,
-                cardRect.x + 24f,
-                ry,
-                cardW - 48f,
-                rowH,
+                row.x,
+                row.y,
+                row.w,
+                row.h,
                 12f,
                 GameUiPalette.SURFACE_ELEVATED,
             )
@@ -108,8 +109,6 @@ class HangarShopOverlay(
                 val w = SelectableWeaponId.entries[i]
                 val owned = w in engine.player.unlockedSelectable
                 if (owned) {
-                    rowActionRects[i].set(cardRect.x + cardW - 196f, ry + 16f, 82f, 50f)
-                    rowSellRects[i].set(cardRect.x + cardW - 108f, ry + 16f, 74f, 50f)
                     val active = engine.player.activeSelectableWeapon == w
                     GameUiPrimitives.drawButtonFilled(
                         shapes,
@@ -124,8 +123,6 @@ class HangarShopOverlay(
                         10f,
                     )
                 } else {
-                    rowActionRects[i].set(cardRect.x + cardW - 144f, ry + 16f, 110f, 50f)
-                    rowSellRects[i].set(0f, 0f, 0f, 0f)
                     val canBuy = engine.credits >= w.cost
                     GameUiPrimitives.drawButtonFilled(
                         shapes,
@@ -135,8 +132,6 @@ class HangarShopOverlay(
                     )
                 }
             } else {
-                rowActionRects[i].set(cardRect.x + cardW - 144f, ry + 16f, 110f, 50f)
-                rowSellRects[i].set(0f, 0f, 0f, 0f)
                 val affordable = isRowAffordable(i)
                 GameUiPrimitives.drawButtonFilled(
                     shapes,
@@ -157,18 +152,18 @@ class HangarShopOverlay(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "MERCENARY HANGAR",
-            cx, cardRect.y + cardH - 34f, 0.72f, GameUiPalette.ACCENT_WARN,
+            cx, modalLayout.titleCenterY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_WARN,
         )
         val p = engine.player
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "CR: ${engine.credits}",
-            cardRect.x + 24f, cardRect.y + cardH - 64f, 0.56f, GameUiPalette.ACCENT_SUCCESS,
+            modalLayout.headerLeftX, modalLayout.headerStatsCenterY, SkyTalonTypography.HANGAR_CREDITS, GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawRightText(
             batch, font, layout,
             "HP ${p.armor.toInt()}/${p.maxArmor.toInt()}  SHD ${p.phaseShields}  BMB ${p.bombs}  WNG ${p.wingmen}",
-            cardRect.x + cardW - 24f, cardRect.y + cardH - 64f, 0.42f, GameUiPalette.TEXT_SECONDARY,
+            modalLayout.headerRightX, modalLayout.headerStatsCenterY, SkyTalonTypography.HANGAR_STATS, GameUiPalette.TEXT_SECONDARY,
         )
 
         for (i in HangarTab.entries.indices) {
@@ -176,14 +171,14 @@ class HangarShopOverlay(
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 HangarTab.entries[i].label,
-                tabRects[i].centerX, tabRects[i].centerY, 0.44f,
+                tabRects[i].centerX, tabRects[i].centerY, SkyTalonTypography.HANGAR_TAB,
                 if (selected) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
             )
         }
 
+        val textX = modalLayout.rowTextX
         for (i in 0 until rowCount) {
-            val ry = listTop - (i + 1) * rowH - i * rowGap
-            val textX = cardRect.x + 34f
+            val ry = rowRects[i].y
             when (activeTab) {
                 HangarTab.ALWAYS_ON -> {
                     val item = AlwaysWeaponId.entries[i]
@@ -192,17 +187,17 @@ class HangarShopOverlay(
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         "${item.title} (${item.layer.name})",
-                        textX, ry + 56f, 0.42f, GameUiPalette.TEXT_PRIMARY,
+                        textX, ry + HangarModalLayout.ROW_TITLE_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_TITLE, GameUiPalette.TEXT_PRIMARY,
                     )
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         "TIER $tier / ${item.maxTier}",
-                        textX, ry + 26f, 0.42f, GameUiPalette.ACCENT_PRIMARY,
+                        textX, ry + HangarModalLayout.ROW_SUB_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_SUB, GameUiPalette.ACCENT_PRIMARY,
                     )
                     GameUiPrimitives.drawCenteredText(
                         batch, font, layout,
                         if (nextCost == null) "MAX" else "$nextCost CR",
-                        rowActionRects[i].centerX, rowActionRects[i].centerY, 0.42f,
+                        rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
                         if (nextCost != null && engine.credits >= nextCost) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
@@ -213,31 +208,31 @@ class HangarShopOverlay(
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         w.shortCode + " (" + w.layer.name + ")",
-                        textX, ry + 56f, 0.44f, GameUiPalette.TEXT_PRIMARY,
+                        textX, ry + HangarModalLayout.ROW_TITLE_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_TITLE, GameUiPalette.TEXT_PRIMARY,
                     )
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         if (owned) "SELL +${HangarShop.sellBackRefund(w)} CR" else "COST ${w.cost} CR",
-                        textX, ry + 26f, 0.39f, GameUiPalette.TEXT_SECONDARY,
+                        textX, ry + HangarModalLayout.ROW_SUB_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_SUB, GameUiPalette.TEXT_SECONDARY,
                     )
                     if (owned) {
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             if (active) "ON" else "EQUIP",
-                            rowActionRects[i].centerX, rowActionRects[i].centerY, 0.40f,
+                            rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
                             GameUiPalette.BG_CANVAS,
                         )
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             if (pendingSellConfirm == w) "SURE?" else "SELL",
-                            rowSellRects[i].centerX, rowSellRects[i].centerY, 0.38f,
+                            rowSellRects[i].centerX, rowSellRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
                             GameUiPalette.TEXT_PRIMARY,
                         )
                     } else {
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             "BUY ${w.cost}",
-                            rowActionRects[i].centerX, rowActionRects[i].centerY, 0.40f,
+                            rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
                             if (engine.credits >= w.cost) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                         )
                     }
@@ -254,17 +249,17 @@ class HangarShopOverlay(
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         item.title,
-                        textX, ry + 56f, 0.41f, GameUiPalette.TEXT_PRIMARY,
+                        textX, ry + HangarModalLayout.ROW_TITLE_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_TITLE, GameUiPalette.TEXT_PRIMARY,
                     )
                     GameUiPrimitives.drawLeftText(
                         batch, font, layout,
                         sub,
-                        textX, ry + 26f, 0.39f, GameUiPalette.TEXT_SECONDARY,
+                        textX, ry + HangarModalLayout.ROW_SUB_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_SUB, GameUiPalette.TEXT_SECONDARY,
                     )
                     GameUiPrimitives.drawCenteredText(
                         batch, font, layout,
                         "${item.cost} CR",
-                        rowActionRects[i].centerX, rowActionRects[i].centerY, 0.42f,
+                        rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
                         if (isRowAffordable(i)) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
@@ -274,7 +269,7 @@ class HangarShopOverlay(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             statusMessage,
-            cx, launchRect.y + launchRect.h + 18f, 0.42f, GameUiPalette.ACCENT_WARN,
+            cx, modalLayout.statusCenterY, SkyTalonTypography.HANGAR_STATUS, GameUiPalette.ACCENT_WARN,
         )
 
         val nextMissionNum = if (engine.currentMission < 12 && engine.lastDebrief.mission == engine.currentMission) {
@@ -286,19 +281,19 @@ class HangarShopOverlay(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "LAUNCH SORTIE S$nextSec-M$nextMissionNum",
-            launchRect.centerX, launchRect.centerY, 0.54f, GameUiPalette.BG_CANVAS,
+            launchRect.centerX, launchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SAVE & MAIN MENU",
-            menuRect.centerX, menuRect.centerY, 0.46f, GameUiPalette.TEXT_PRIMARY,
+            menuRect.centerX, menuRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY,
         )
         batch.end()
     }
 
     fun handleTap(wx: Float, wy: Float): Boolean {
         for (i in HangarTab.entries.indices) {
-            if (tabRects[i].contains(wx, wy)) {
+            if (modalLayout.tabRects[i].contains(wx, wy)) {
                 onPlayClickSfx()
                 activeTab = HangarTab.entries[i]
                 pendingSellConfirm = null
@@ -313,7 +308,7 @@ class HangarShopOverlay(
         }
 
         for (i in 0 until rowCount) {
-            if (activeTab == HangarTab.ORDNANCE && rowSellRects[i].w > 0f && rowSellRects[i].contains(wx, wy)) {
+            if (activeTab == HangarTab.ORDNANCE && modalLayout.rowSellRects[i].w > 0f && modalLayout.rowSellRects[i].contains(wx, wy)) {
                 onPlayClickSfx()
                 val w = SelectableWeaponId.entries[i]
                 if (pendingSellConfirm == w) {
@@ -326,7 +321,7 @@ class HangarShopOverlay(
                 }
                 return true
             }
-            if (rowActionRects[i].contains(wx, wy)) {
+            if (modalLayout.rowActionRects[i].contains(wx, wy)) {
                 onPlayClickSfx()
                 pendingSellConfirm = null
                 val res = when (activeTab) {
@@ -339,7 +334,7 @@ class HangarShopOverlay(
             }
         }
 
-        if (launchRect.contains(wx, wy)) {
+        if (modalLayout.launchRect.contains(wx, wy)) {
             onPlayClickSfx()
             pendingSellConfirm = null
             if (engine.lastDebrief.mission == engine.currentMission) {
@@ -351,7 +346,7 @@ class HangarShopOverlay(
             return true
         }
 
-        if (menuRect.contains(wx, wy)) {
+        if (modalLayout.menuRect.contains(wx, wy)) {
             onPlayClickSfx()
             pendingSellConfirm = null
             onSaveState()

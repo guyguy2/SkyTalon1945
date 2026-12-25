@@ -14,6 +14,7 @@ import com.happypuppy.skytalon1945.sim.PickupKind
 import com.happypuppy.skytalon1945.sim.ProjectileKind
 import com.happypuppy.skytalon1945.sim.SkyTalonEngine
 import com.happypuppy.skytalon1945.sim.SkyTalonLayout
+import com.happypuppy.skytalon1945.sim.SkyTalonTypography
 import com.happypuppy.skytalon1945.ui.GameUiPalette
 import com.happypuppy.skytalon1945.ui.GameUiPrimitives
 import com.happypuppy.skytalon1945.ui.SkyTalonHudAndModals
@@ -343,7 +344,7 @@ class SkyTalonWorldRenderer {
                     GameUiPrimitives.drawCenteredText(
                         batch, sprites.font, layout,
                         pk.currentPowKind.label,
-                        pk.x, pk.y + 24f, 0.36f, GameUiPalette.ACCENT_WARN,
+                        pk.x, pk.y + 24f, SkyTalonTypography.WORLD_POW_LABEL, GameUiPalette.ACCENT_WARN,
                     )
                 }
             }
@@ -355,7 +356,7 @@ class SkyTalonWorldRenderer {
                     FloatingAccent.DANGER -> GameUiPalette.ACCENT_DANGER
                 }
                 GameUiPrimitives.drawCenteredText(
-                    batch, sprites.font, layout, ft.text, ft.x, ft.y, 0.46f, c,
+                    batch, sprites.font, layout, ft.text, ft.x, ft.y, SkyTalonTypography.WORLD_FLOATING_POPUP, c,
                 )
             }
             batch.end()

@@ -5,19 +5,20 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
-import com.happypuppy.skytalon1945.SkyTalonGdxGame
 import com.happypuppy.skytalon1945.render.SkyTalonSprites
 import com.happypuppy.skytalon1945.sim.AircraftCatalog
 import com.happypuppy.skytalon1945.sim.AircraftId
-import com.happypuppy.skytalon1945.sim.CombatSystems
 import com.happypuppy.skytalon1945.sim.ControlScheme
 import com.happypuppy.skytalon1945.sim.Difficulty
 import com.happypuppy.skytalon1945.sim.GameMode
 import com.happypuppy.skytalon1945.sim.GamePhase
 import com.happypuppy.skytalon1945.sim.MusicMode
 import com.happypuppy.skytalon1945.sim.SkyTalonConstants
+import com.happypuppy.skytalon1945.sim.SkyTalonCopy
 import com.happypuppy.skytalon1945.sim.SkyTalonEngine
 import com.happypuppy.skytalon1945.sim.SkyTalonLayout
+import com.happypuppy.skytalon1945.sim.SkyTalonModalLayouts
+import com.happypuppy.skytalon1945.sim.SkyTalonTypography
 
 private enum class ActiveSubModal {
     NONE,
@@ -41,12 +42,12 @@ class SkyTalonHudAndModals(
 ) {
     private val layout = GlyphLayout()
     private val hangarOverlay = HangarShopOverlay(engine, onPlayClickSfx, onSaveSettings)
+    private val modals = SkyTalonModalLayouts()
     private var subModal: ActiveSubModal = ActiveSubModal.NONE
     private var selectedModeForNext: GameMode = GameMode.CAMPAIGN
     private var selectedDiffForNext: Difficulty = Difficulty.VETERAN
     private var selectedAircraftForNext: AircraftId = AircraftId.P38_VALKYRIE
 
-    private val cardRect = HitRect()
     private val pauseBtnRect = HitRect(
         SkyTalonLayout.PAUSE_BTN_X,
         SkyTalonLayout.PAUSE_BTN_Y,
@@ -54,45 +55,12 @@ class SkyTalonHudAndModals(
         SkyTalonLayout.PAUSE_BTN_SIZE,
     )
 
-    // Title buttons
-    private val titleContinueRect = HitRect()
-    private val titleCampaignRect = HitRect()
-    private val titleArcadeRect = HitRect()
-    private val titleHowToRect = HitRect()
-    private val titleSettingsRect = HitRect()
-    private val titleAboutRect = HitRect()
-
-    // Aircraft select buttons
-    private val aircraftCardRects = Array(3) { HitRect() }
-    private val diffRects = Array(3) { HitRect() }
-    private val selectLaunchRect = HitRect()
-    private val selectBackRect = HitRect()
-
-    // Pause / Debrief / Victory / Game Over buttons
-    private val primaryModalBtn = HitRect()
-    private val secondaryModalBtn = HitRect()
-    private val tertiaryModalBtn = HitRect()
-    private val quaternaryModalBtn = HitRect()
-
-    // Settings buttons (all wired)
-    private val setSoundRect = HitRect()
-    private val setMusicRect = HitRect()
-    private val setHapticsRect = HitRect()
-    private val setControlsRect = HitRect()
-    private val setHandRect = HitRect()
-    private val setReducedRect = HitRect()
-    private val setAboutRect = HitRect()
-    private val setResetRect = HitRect()
-    private val setCloseRect = HitRect()
-
-    // Reset confirm buttons
-    private val resetCancelRect = HitRect()
-    private val resetConfirmRect = HitRect()
-
-    // About & How-To buttons
-    private val aboutPrivacyRect = HitRect()
-    private val aboutRateRect = HitRect()
-    private val modalCloseRect = HitRect()
+    // Pre-allocated colors to keep render() allocation-free
+    private val splashPrimaryColor = Color()
+    private val splashCyanColor = Color()
+    private val splashMutedColor = Color()
+    private val weapInactiveBg = Color(0.09f, 0.12f, 0.22f, 0.9f)
+    private val resetRowBg = Color(0.32f, 0.11f, 0.16f, 0.95f)
 
     fun isPauseTap(wx: Float, wy: Float): Boolean =
         pauseBtnRect.contains(wx, wy)
@@ -200,13 +168,13 @@ class SkyTalonHudAndModals(
         batch.draw(pTex, cx - pw * 0.5f, cy - 58f, pw, ph)
         batch.setColor(1f, 1f, 1f, 1f)
 
-        val primaryColor = Color(GameUiPalette.TEXT_PRIMARY.r, GameUiPalette.TEXT_PRIMARY.g, GameUiPalette.TEXT_PRIMARY.b, fgAlpha)
-        val cyanColor = Color(GameUiPalette.ACCENT_PRIMARY.r, GameUiPalette.ACCENT_PRIMARY.g, GameUiPalette.ACCENT_PRIMARY.b, fgAlpha)
-        val mutedColor = Color(GameUiPalette.TEXT_SECONDARY.r, GameUiPalette.TEXT_SECONDARY.g, GameUiPalette.TEXT_SECONDARY.b, fgAlpha)
+        splashPrimaryColor.set(GameUiPalette.TEXT_PRIMARY.r, GameUiPalette.TEXT_PRIMARY.g, GameUiPalette.TEXT_PRIMARY.b, fgAlpha)
+        splashCyanColor.set(GameUiPalette.ACCENT_PRIMARY.r, GameUiPalette.ACCENT_PRIMARY.g, GameUiPalette.ACCENT_PRIMARY.b, fgAlpha)
+        splashMutedColor.set(GameUiPalette.TEXT_SECONDARY.r, GameUiPalette.TEXT_SECONDARY.g, GameUiPalette.TEXT_SECONDARY.b, fgAlpha)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS PRESENTS", cx, cy + 16f, 0.50f, mutedColor)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SKY TALON 1945", cx, cy - 108f, 0.88f, cyanColor)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP TO SKIP", cx, cy - 204f, 0.44f, primaryColor)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS PRESENTS", cx, cy + 16f, SkyTalonTypography.SPLASH_PRESENTS, splashMutedColor)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SKY TALON 1945", cx, cy - 108f, SkyTalonTypography.SPLASH_TITLE, splashCyanColor)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP TO SKIP", cx, cy - 204f, SkyTalonTypography.SPLASH_SKIP, splashPrimaryColor)
         batch.end()
     }
 
@@ -303,7 +271,7 @@ class SkyTalonHudAndModals(
         GameUiPrimitives.drawButtonFilled(
             shapes,
             deck.weapButton,
-            if (p.activeSelectableWeapon != null) GameUiPalette.SURFACE_ELEVATED else Color(0.09f, 0.12f, 0.22f, 0.9f),
+            if (p.activeSelectableWeapon != null) GameUiPalette.SURFACE_ELEVATED else weapInactiveBg,
             12f,
         )
 
@@ -340,20 +308,20 @@ class SkyTalonHudAndModals(
         // Text layer
         batch.begin()
         val hudTextY = barY + 46f
-        GameUiPrimitives.drawLeftText(batch, font, layout, "SCORE ${engine.score}", 16f, hudTextY, 0.50f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "SCORE ${engine.score}", 16f, hudTextY, SkyTalonTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY)
         val rightStat = if (engine.mode == GameMode.CAMPAIGN) "CR ${engine.credits}" else "HI ${maxOf(engine.arcadeHighScore, engine.score)}"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, rightStat, 286f, hudTextY, 0.46f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawRightText(batch, font, layout, def.code, SkyTalonLayout.PAUSE_BTN_X - 12f, hudTextY, 0.46f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, rightStat, 290f, hudTextY, SkyTalonTypography.HUD_STAT, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawRightText(batch, font, layout, def.code, SkyTalonLayout.PAUSE_BTN_X - 12f, hudTextY, SkyTalonTypography.HUD_STAT, GameUiPalette.ACCENT_PRIMARY)
 
         // Pause icon bars
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "II", pauseBtnRect.centerX, pauseBtnRect.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "II", pauseBtnRect.centerX, pauseBtnRect.centerY, SkyTalonTypography.HUD_PAUSE_ICON, GameUiPalette.TEXT_PRIMARY)
 
         // Boss callsign label
         if (boss != null) {
             val bTitle = if (boss.phase >= 2) boss.kind.phase2Name else boss.kind.phase1Name
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout, bTitle,
-                SkyTalonLayout.WORLD_W * 0.5f, bossBannerY + 26f, 0.40f,
+                SkyTalonLayout.WORLD_W * 0.5f, bossBannerY + 26f, SkyTalonTypography.HUD_BOSS_NAME,
                 if (boss.phase >= 2) GameUiPalette.ACCENT_DANGER else GameUiPalette.ACCENT_WARN,
             )
         }
@@ -364,12 +332,12 @@ class SkyTalonHudAndModals(
         } else {
             "SUPER ${p.chargeMeter.toInt()}%  WNG:${p.wingmen}"
         }
-        GameUiPrimitives.drawLeftText(batch, font, layout, superText, tel.x, tel.y + 38f, 0.40f, if (superReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, superText, tel.x, tel.y + 38f, SkyTalonTypography.HUD_TELEMETRY, if (superReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_PRIMARY)
 
         val weapTitle = p.activeSelectableWeapon?.shortCode ?: "MAIN GUN"
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "WEAP: $weapTitle",
-            deck.weapButton.centerX, deck.weapButton.centerY, 0.39f,
+            deck.weapButton.centerX, deck.weapButton.centerY, SkyTalonTypography.ACTION_DECK_WEAP,
             if (p.activeSelectableWeapon != null) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
         )
 
@@ -380,17 +348,17 @@ class SkyTalonHudAndModals(
         }
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, rollLabel,
-            deck.rollButton.centerX, deck.rollButton.centerY, 0.38f,
+            deck.rollButton.centerX, deck.rollButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
             if (rollReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "BOMB ${p.bombs}",
-            deck.bombButton.centerX, deck.bombButton.centerY, 0.36f,
+            deck.bombButton.centerX, deck.bombButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
             if (bombReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "SUPER",
-            deck.superButton.centerX, deck.superButton.centerY, 0.38f,
+            deck.superButton.centerX, deck.superButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
             if (superReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()
@@ -406,76 +374,56 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 412f
         val hasSave = engine.hasSavedCampaign()
-        val cardH = if (hasSave) 590f else 530f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
+        modals.recomputeTitle(leftX, bottomY, worldW, worldH, hasSave)
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
-
-        var y = cardRect.y + cardH - 178f
-        if (hasSave) {
-            titleContinueRect.set(cardRect.x + 24f, y, cardW - 48f, 54f)
-            y -= 66f
-        } else {
-            titleContinueRect.set(0f, 0f, 0f, 0f)
-        }
-        titleCampaignRect.set(cardRect.x + 24f, y, cardW - 48f, 54f)
-        y -= 66f
-        titleArcadeRect.set(cardRect.x + 24f, y, cardW - 48f, 52f)
-        y -= 66f
-        titleHowToRect.set(cardRect.x + 24f, y, cardW - 48f, 48f)
-        y -= 60f
-        val halfW = (cardW - 60f) * 0.5f
-        titleSettingsRect.set(cardRect.x + 24f, y, halfW, 48f)
-        titleAboutRect.set(cardRect.x + 36f + halfW, y, halfW, 48f)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         if (hasSave) {
-            GameUiPrimitives.drawButtonFilled(shapes, titleContinueRect, GameUiPalette.ACCENT_SUCCESS, 12f)
-            GameUiPrimitives.drawButtonFilled(shapes, titleCampaignRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+            GameUiPrimitives.drawButtonFilled(shapes, modals.titleContinueRect, GameUiPalette.ACCENT_SUCCESS, 12f)
+            GameUiPrimitives.drawButtonFilled(shapes, modals.titleCampaignRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         } else {
-            GameUiPrimitives.drawButtonFilled(shapes, titleCampaignRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+            GameUiPrimitives.drawButtonFilled(shapes, modals.titleCampaignRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         }
-        GameUiPrimitives.drawButtonFilled(shapes, titleArcadeRect, GameUiPalette.ACCENT_WARN, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, titleHowToRect, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, titleSettingsRect, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, titleAboutRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.titleArcadeRect, GameUiPalette.ACCENT_WARN, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.titleHowToRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.titleSettingsRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.titleAboutRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SKY TALON 1945", cx, cardRect.y + cardH - 46f, 0.84f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-BIT VERTICAL STRIKE", cx, cardRect.y + cardH - 80f, 0.44f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SKY TALON 1945", cx, modals.titleLogoY, SkyTalonTypography.TITLE_LOGO, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-BIT VERTICAL STRIKE", cx, modals.titleSubtitleY, SkyTalonTypography.TITLE_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "CAMP HI: ${engine.campaignHighScore}   ARC HI: ${engine.arcadeHighScore}",
-            cx, cardRect.y + cardH - 110f, 0.42f, GameUiPalette.ACCENT_WARN,
+            cx, modals.titleHighScoreY, SkyTalonTypography.TITLE_HIGHSCORE, GameUiPalette.ACCENT_WARN,
         )
 
         if (hasSave) {
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "CONTINUE ${engine.savedCampaignSummary()}",
-                titleContinueRect.centerX, titleContinueRect.centerY, 0.54f, GameUiPalette.BG_CANVAS,
+                modals.titleContinueRect.centerX, modals.titleContinueRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS,
             )
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "NEW CAMPAIGN",
-                titleCampaignRect.centerX, titleCampaignRect.centerY, 0.52f, GameUiPalette.TEXT_PRIMARY,
+                modals.titleCampaignRect.centerX, modals.titleCampaignRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY,
             )
         } else {
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "CAMPAIGN SORTIE",
-                titleCampaignRect.centerX, titleCampaignRect.centerY, 0.56f, GameUiPalette.BG_CANVAS,
+                modals.titleCampaignRect.centerX, modals.titleCampaignRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS,
             )
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ARCADE 1945", titleArcadeRect.centerX, titleArcadeRect.centerY, 0.54f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HOW TO PLAY", titleHowToRect.centerX, titleHowToRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", titleSettingsRect.centerX, titleSettingsRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", titleAboutRect.centerX, titleAboutRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "ARCADE 1945", modals.titleArcadeRect.centerX, modals.titleArcadeRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HOW TO PLAY", modals.titleHowToRect.centerX, modals.titleHowToRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", modals.titleSettingsRect.centerX, modals.titleSettingsRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", modals.titleAboutRect.centerX, modals.titleAboutRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -489,51 +437,33 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 420f
-        val cardH = 720f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
+        modals.recomputeAircraftSelect(leftX, bottomY, worldW, worldH)
 
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
-
-        val rowTop = cardRect.y + cardH - 96f
-        val rowH = 122f
-        val rowGap = 12f
-        for (i in 0 until 3) {
-            aircraftCardRects[i].set(cardRect.x + 20f, rowTop - (i + 1) * rowH - i * rowGap, cardW - 40f, rowH)
-        }
-
-        val diffY = cardRect.y + 168f
-        val diffW = (cardW - 56f) / 3f
-        for (i in Difficulty.entries.indices) {
-            diffRects[i].set(cardRect.x + 20f + i * (diffW + 8f), diffY, diffW, 50f)
-        }
-
-        selectLaunchRect.set(cardRect.x + 20f, cardRect.y + 92f, cardW - 40f, 56f)
-        selectBackRect.set(cardRect.x + 20f, cardRect.y + 24f, cardW - 40f, 50f)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         for (i in AircraftCatalog.ALL.indices) {
             val spec = AircraftCatalog.ALL[i]
             val selected = spec.id == selectedAircraftForNext
+            val r = modals.aircraftCardRects[i]
             if (selected) {
                 GameUiPrimitives.drawRoundedRectFilled(
                     shapes,
-                    aircraftCardRects[i].x - 2f,
-                    aircraftCardRects[i].y - 2f,
-                    aircraftCardRects[i].w + 4f,
-                    aircraftCardRects[i].h + 4f,
+                    r.x - 2f,
+                    r.y - 2f,
+                    r.w + 4f,
+                    r.h + 4f,
                     14f,
                     GameUiPalette.ACCENT_PRIMARY,
                 )
             }
             GameUiPrimitives.drawRoundedRectFilled(
                 shapes,
-                aircraftCardRects[i].x,
-                aircraftCardRects[i].y,
-                aircraftCardRects[i].w,
-                aircraftCardRects[i].h,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
                 12f,
                 GameUiPalette.SURFACE_ELEVATED,
             )
@@ -543,14 +473,14 @@ class SkyTalonHudAndModals(
             val selected = Difficulty.entries[i] == selectedDiffForNext
             GameUiPrimitives.drawButtonFilled(
                 shapes,
-                diffRects[i],
+                modals.diffRects[i],
                 if (selected) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED,
                 10f,
             )
         }
 
-        GameUiPrimitives.drawButtonFilled(shapes, selectLaunchRect, GameUiPalette.ACCENT_SUCCESS, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, selectBackRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.selectLaunchRect, GameUiPalette.ACCENT_SUCCESS, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.selectBackRect, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
@@ -558,28 +488,28 @@ class SkyTalonHudAndModals(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SELECT AIRCRAFT (${selectedModeForNext.label})",
-            cx, cardRect.y + cardH - 38f, 0.58f, GameUiPalette.ACCENT_PRIMARY,
+            cx, modals.aircraftTitleY, SkyTalonTypography.AIRCRAFT_TITLE, GameUiPalette.ACCENT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "CHOOSE FIGHTER & DIFFICULTY",
-            cx, cardRect.y + cardH - 68f, 0.42f, GameUiPalette.TEXT_SECONDARY,
+            cx, modals.aircraftSubtitleY, SkyTalonTypography.AIRCRAFT_SUBTITLE, GameUiPalette.TEXT_SECONDARY,
         )
 
         for (i in AircraftCatalog.ALL.indices) {
             val spec = AircraftCatalog.ALL[i]
-            val r = aircraftCardRects[i]
+            val r = modals.aircraftCardRects[i]
             val tex = sprites.playerSprite(spec.id, false)
             val aspect = tex.width.toFloat() / tex.height.toFloat().coerceAtLeast(1f)
             val ph = 64f
             val pw = ph * aspect
-            batch.draw(tex, r.x + 14f, r.centerY - ph * 0.5f, pw, ph)
+            batch.draw(tex, r.x + 12f, r.centerY - ph * 0.5f, pw, ph)
 
-            val tx = r.x + 92f
-            GameUiPrimitives.drawLeftText(batch, font, layout, spec.displayName, tx, r.y + r.h - 24f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
-            GameUiPrimitives.drawLeftText(batch, font, layout, "SPD ${spec.speed.toInt()}  ARMOR ${spec.baseArmor.toInt()}", tx, r.y + r.h - 50f, 0.39f, GameUiPalette.TEXT_PRIMARY)
-            GameUiPrimitives.drawLeftText(batch, font, layout, "SUPER: ${spec.chargeShotName}", tx, r.y + r.h - 74f, 0.35f, GameUiPalette.ACCENT_WARN)
-            GameUiPrimitives.drawLeftText(batch, font, layout, "BOMB: ${spec.megabombName}", tx, r.y + r.h - 98f, 0.35f, GameUiPalette.TEXT_SECONDARY)
+            val tx = r.x + SkyTalonModalLayouts.AIRCRAFT_TEXT_OFFSET_X
+            GameUiPrimitives.drawLeftText(batch, font, layout, spec.displayName, tx, r.y + SkyTalonModalLayouts.AIRCRAFT_NAME_Y_OFFSET, SkyTalonTypography.AIRCRAFT_NAME, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "SPD ${spec.speed.toInt()}  ARMOR ${spec.baseArmor.toInt()}", tx, r.y + SkyTalonModalLayouts.AIRCRAFT_STAT_Y_OFFSET, SkyTalonTypography.AIRCRAFT_STAT, GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "SUPER: ${spec.chargeShotName}", tx, r.y + SkyTalonModalLayouts.AIRCRAFT_SUPER_Y_OFFSET, SkyTalonTypography.AIRCRAFT_ABILITY, GameUiPalette.ACCENT_WARN)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "BOMB: ${spec.megabombName}", tx, r.y + SkyTalonModalLayouts.AIRCRAFT_BOMB_Y_OFFSET, SkyTalonTypography.AIRCRAFT_ABILITY, GameUiPalette.TEXT_SECONDARY)
         }
 
         for (i in Difficulty.entries.indices) {
@@ -588,13 +518,13 @@ class SkyTalonHudAndModals(
             val label = if (d == Difficulty.ELITE) "ELITE +40%" else d.label
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout, label,
-                diffRects[i].centerX, diffRects[i].centerY, 0.40f,
+                modals.diffRects[i].centerX, modals.diffRects[i].centerY, SkyTalonTypography.AIRCRAFT_DIFF,
                 if (selected) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
             )
         }
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "LAUNCH SORTIE", selectLaunchRect.centerX, selectLaunchRect.centerY, 0.58f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", selectBackRect.centerX, selectBackRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "LAUNCH SORTIE", modals.selectLaunchRect.centerX, modals.selectLaunchRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", modals.selectBackRect.centerX, modals.selectBackRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -608,32 +538,24 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 390f
-        val cardH = 420f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
-
-        primaryModalBtn.set(cardRect.x + 24f, cardRect.y + 246f, cardW - 48f, 54f)
-        secondaryModalBtn.set(cardRect.x + 24f, cardRect.y + 180f, cardW - 48f, 50f)
-        tertiaryModalBtn.set(cardRect.x + 24f, cardRect.y + 114f, cardW - 48f, 50f)
-        quaternaryModalBtn.set(cardRect.x + 24f, cardRect.y + 48f, cardW - 48f, 50f)
+        modals.recomputePause(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryModalBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, tertiaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, quaternaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.primaryModalBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.tertiaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.quaternaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SORTIE PAUSED", cx, cardRect.y + cardH - 44f, 0.72f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "${engine.currentMissionDef().code}  SCORE ${engine.score}", cx, cardRect.y + cardH - 82f, 0.46f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", primaryModalBtn.centerX, primaryModalBtn.centerY, 0.56f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART MISSION", secondaryModalBtn.centerX, secondaryModalBtn.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", tertiaryModalBtn.centerX, tertiaryModalBtn.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", quaternaryModalBtn.centerX, quaternaryModalBtn.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SORTIE PAUSED", cx, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "${engine.currentMissionDef().code}  SCORE ${engine.score}", cx, modals.modalSubtitleY, SkyTalonTypography.MODAL_SUBTITLE, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", modals.primaryModalBtn.centerX, modals.primaryModalBtn.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART MISSION", modals.secondaryModalBtn.centerX, modals.secondaryModalBtn.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", modals.tertiaryModalBtn.centerX, modals.tertiaryModalBtn.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", modals.quaternaryModalBtn.centerX, modals.quaternaryModalBtn.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -647,42 +569,36 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 406f
-        val cardH = 470f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_SUCCESS)
-
-        primaryModalBtn.set(cardRect.x + 24f, cardRect.y + 90f, cardW - 48f, 54f)
-        secondaryModalBtn.set(cardRect.x + 24f, cardRect.y + 24f, cardW - 48f, 50f)
+        modals.recomputeDebrief(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_SUCCESS)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryModalBtn, GameUiPalette.ACCENT_SUCCESS, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.primaryModalBtn, GameUiPalette.ACCENT_SUCCESS, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         val d = engine.lastDebrief
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MISSION COMPLETE", cx, cardRect.y + cardH - 42f, 0.72f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, d.missionName, cx, cardRect.y + cardH - 78f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MISSION COMPLETE", cx, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, d.missionName, cx, modals.modalSubtitleY, SkyTalonTypography.MODAL_SUBTITLE, GameUiPalette.ACCENT_PRIMARY)
 
-        var ty = cardRect.y + cardH - 134f
-        val lx = cardRect.x + 32f
-        val rx = cardRect.x + cardW - 32f
+        var ty = modals.debriefFirstRowY
+        val lx = modals.debriefLabelX
+        val rx = modals.debriefValueX
         drawStatRow(batch, font, "AIR / GROUND KILLS", "${d.airKills} / ${d.groundKills}", lx, rx, ty, GameUiPalette.TEXT_PRIMARY)
-        ty -= 38f
+        ty -= SkyTalonModalLayouts.DEBRIEF_ROW_STEP
         drawStatRow(batch, font, "GOLD BULLION (MAX GLINT)", "${d.goldBarsCollected} (${d.goldGlintMaxCount})", lx, rx, ty, GameUiPalette.ACCENT_WARN)
-        ty -= 38f
+        ty -= SkyTalonModalLayouts.DEBRIEF_ROW_STEP
         drawStatRow(batch, font, "MAX GLINT CHAIN", "${d.maxGlintChain}X", lx, rx, ty, GameUiPalette.ACCENT_WARN)
-        ty -= 38f
+        ty -= SkyTalonModalLayouts.DEBRIEF_ROW_STEP
         drawStatRow(batch, font, "MISSION + HULL BONUS", "+${d.missionBonusCredits + d.hullBonusCredits} CR", lx, rx, ty, GameUiPalette.ACCENT_SUCCESS)
-        ty -= 38f
+        ty -= SkyTalonModalLayouts.DEBRIEF_ROW_STEP
         drawStatRow(batch, font, "TOTAL CREDITS EARNED", "+${d.creditsEarned} CR", lx, rx, ty, GameUiPalette.ACCENT_PRIMARY)
 
         val primaryLabel = if (engine.mode == GameMode.CAMPAIGN) "OPEN MERCENARY HANGAR" else "NEXT STAGE"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, primaryModalBtn.centerX, primaryModalBtn.centerY, 0.50f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", secondaryModalBtn.centerX, secondaryModalBtn.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, modals.primaryModalBtn.centerX, modals.primaryModalBtn.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", modals.secondaryModalBtn.centerX, modals.secondaryModalBtn.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -697,20 +613,14 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 400f
-        val cardH = 420f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
+        modals.recomputeEnd(leftX, bottomY, worldW, worldH)
         val border = if (isVictory) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, border)
-
-        primaryModalBtn.set(cardRect.x + 24f, cardRect.y + 92f, cardW - 48f, 54f)
-        secondaryModalBtn.set(cardRect.x + 24f, cardRect.y + 26f, cardW - 48f, 50f)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, border)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, primaryModalBtn, if (isVictory) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_PRIMARY, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.primaryModalBtn, if (isVictory) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.secondaryModalBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         shapes.end()
 
         val hi = if (engine.mode == GameMode.CAMPAIGN) engine.campaignHighScore else engine.arcadeHighScore
@@ -718,17 +628,17 @@ class SkyTalonHudAndModals(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             if (isVictory) "CAMPAIGN VICTORY!" else "AIRCRAFT LOST",
-            cx, cardRect.y + cardH - 46f, 0.72f, border,
+            cx, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE, border,
         )
         if (engine.lastRunNewBest) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW BEST!", cx, cardRect.y + cardH - 84f, 0.54f, GameUiPalette.ACCENT_WARN)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW BEST!", cx, modals.endNewBestY, SkyTalonTypography.END_NEW_BEST, GameUiPalette.ACCENT_WARN)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE: ${engine.score}", cx, cardRect.y + cardH - 134f, 0.58f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: $hi", cx, cardRect.y + cardH - 174f, 0.48f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "STAGE: ${engine.currentMissionDef().code}", cx, cardRect.y + cardH - 210f, 0.46f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE: ${engine.score}", cx, modals.endScoreY, SkyTalonTypography.END_SCORE, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: $hi", cx, modals.endHighScoreY, SkyTalonTypography.END_HIGH_SCORE, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "STAGE: ${engine.currentMissionDef().code}", cx, modals.endStageY, SkyTalonTypography.END_STAGE, GameUiPalette.ACCENT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", primaryModalBtn.centerX, primaryModalBtn.centerY, 0.54f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", secondaryModalBtn.centerX, secondaryModalBtn.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", modals.primaryModalBtn.centerX, modals.primaryModalBtn.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", modals.secondaryModalBtn.centerX, modals.secondaryModalBtn.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -742,37 +652,22 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 420f
-        val cardH = 560f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+        modals.recomputeHowToPlay(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
-        modalCloseRect.set(cardRect.x + 24f, cardRect.y + 22f, cardW - 48f, 52f)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, modalCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.modalCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
-        val lines = listOf(
-            "STEER: Drag anywhere or use Virtual Stick",
-            "AUTO-FIRE: Main & Always-On weapons fire automatically",
-            "ROLL: 0.85s Barrel Loop with 100% bullet i-frames",
-            "BOMB: Clears all enemy bullets & blasts Air + Ground",
-            "SUPER: Wingman-amplified Charge Shot at 100%",
-            "WEAP: Cycle Selectable Heavy Ordnance mid-flight",
-            "GOLD BULLION: Grab on white flash = 2,000 pts + 350 CR",
-            "RED ACE SQUAD: Wipe all 5 planes for cycling POW",
-            "BOSSES: Transform at 50% HP - watch Phase 2 fans",
-        )
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HOW TO PLAY", cx, cardRect.y + cardH - 40f, 0.70f, GameUiPalette.ACCENT_PRIMARY)
-        var ty = cardRect.y + cardH - 92f
-        for (line in lines) {
-            GameUiPrimitives.drawLeftText(batch, font, layout, line, cardRect.x + 22f, ty, 0.37f, GameUiPalette.TEXT_PRIMARY)
-            ty -= 42f
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HOW TO PLAY", cx, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_PRIMARY)
+        var ty = modals.howToFirstLineY
+        for (line in SkyTalonCopy.HOW_TO_PLAY_LINES) {
+            GameUiPrimitives.drawLeftText(batch, font, layout, line, modals.howToTextX, ty, SkyTalonTypography.HOW_TO_BODY, GameUiPalette.TEXT_PRIMARY)
+            ty -= SkyTalonModalLayouts.HOW_TO_LINE_STEP
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "GOT IT", modalCloseRect.centerX, modalCloseRect.centerY, 0.54f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "GOT IT", modals.modalCloseRect.centerX, modals.modalCloseRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -786,44 +681,31 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 420f
-        val cardH = 660f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+        modals.recomputeSettings(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
-        val btnW = cardW - 44f
-        val x0 = cardRect.x + 22f
-        var y = cardRect.y + cardH - 126f
-        val step = 56f
-        val rects = listOf(setSoundRect, setMusicRect, setHapticsRect, setControlsRect, setHandRect, setReducedRect, setAboutRect, setResetRect)
-        for (r in rects) {
-            r.set(x0, y, btnW, 48f)
-            y -= step
-        }
-        setCloseRect.set(x0, cardRect.y + 20f, btnW, 52f)
-
+        val rects = modals.settingsRowRects
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         for (i in 0 until rects.size - 1) {
             GameUiPrimitives.drawButtonFilled(shapes, rects[i], GameUiPalette.SURFACE_ELEVATED, 10f)
         }
-        GameUiPrimitives.drawButtonFilled(shapes, setResetRect, Color(0.32f, 0.11f, 0.16f, 0.95f), 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, setCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.setResetRect, resetRowBg, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.setCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         val s = engine.settings
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", cx, cardRect.y + cardH - 38f, 0.72f, GameUiPalette.ACCENT_PRIMARY)
-        drawSettingRow(batch, font, setSoundRect, "SOUND EFFECTS", if (s.soundEnabled) "ON" else "OFF", s.soundEnabled)
-        drawSettingRow(batch, font, setMusicRect, "MUSIC MODE", s.musicMode.label, s.musicMode != MusicMode.OFF)
-        drawSettingRow(batch, font, setHapticsRect, "HAPTIC FEEDBACK", if (s.hapticsEnabled) "ON" else "OFF", s.hapticsEnabled)
-        drawSettingRow(batch, font, setControlsRect, "STEERING", s.controlScheme.label, true)
-        drawSettingRow(batch, font, setHandRect, "ACTION DECK", if (s.leftHandedDeck) "LEFT-HANDED" else "RIGHT-HANDED", true)
-        drawSettingRow(batch, font, setReducedRect, "REDUCED MOTION", if (s.reducedMotion) "ON" else "OFF", s.reducedMotion)
-        drawSettingRow(batch, font, setAboutRect, "ABOUT SKY TALON 1945", "v${buildInfo.versionName}", true)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL PROGRESS", setResetRect.centerX, setResetRect.centerY, 0.46f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", setCloseRect.centerX, setCloseRect.centerY, 0.54f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", cx, modals.modalTitleY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_PRIMARY)
+        drawSettingRow(batch, font, modals.setSoundRect, "SOUND EFFECTS", if (s.soundEnabled) "ON" else "OFF", s.soundEnabled)
+        drawSettingRow(batch, font, modals.setMusicRect, "MUSIC MODE", s.musicMode.label, s.musicMode != MusicMode.OFF)
+        drawSettingRow(batch, font, modals.setHapticsRect, "HAPTIC FEEDBACK", if (s.hapticsEnabled) "ON" else "OFF", s.hapticsEnabled)
+        drawSettingRow(batch, font, modals.setControlsRect, "STEERING", s.controlScheme.label, true)
+        drawSettingRow(batch, font, modals.setHandRect, "ACTION DECK", if (s.leftHandedDeck) "LEFT-HANDED" else "RIGHT-HANDED", true)
+        drawSettingRow(batch, font, modals.setReducedRect, "REDUCED MOTION", if (s.reducedMotion) "ON" else "OFF", s.reducedMotion)
+        drawSettingRow(batch, font, modals.setAboutRect, "ABOUT SKY TALON 1945", "v${buildInfo.versionName}", true)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL PROGRESS", modals.setResetRect.centerX, modals.setResetRect.centerY, SkyTalonTypography.SETTINGS_RESET, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", modals.setCloseRect.centerX, modals.setCloseRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -837,26 +719,20 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 390f
-        val cardH = 290f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_DANGER)
-
-        resetCancelRect.set(cardRect.x + 24f, cardRect.y + 88f, cardW - 48f, 52f)
-        resetConfirmRect.set(cardRect.x + 24f, cardRect.y + 24f, cardW - 48f, 50f)
+        modals.recomputeResetConfirm(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_DANGER)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, resetCancelRect, GameUiPalette.ACCENT_PRIMARY, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, resetConfirmRect, GameUiPalette.ACCENT_DANGER, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.resetCancelRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.resetConfirmRect, GameUiPalette.ACCENT_DANGER, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET PROGRESS?", cx, cardRect.y + cardH - 44f, 0.68f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Clears high scores & saved Campaign.", cx, cardRect.y + cardH - 96f, 0.42f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL (SAFE)", resetCancelRect.centerX, resetCancelRect.centerY, 0.52f, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "YES, RESET DATA", resetConfirmRect.centerX, resetConfirmRect.centerY, 0.48f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET PROGRESS?", cx, modals.modalTitleY, SkyTalonTypography.RESET_TITLE, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Clears high scores & saved Campaign.", cx, modals.resetBodyY, SkyTalonTypography.RESET_BODY, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL (SAFE)", modals.resetCancelRect.centerX, modals.resetCancelRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "YES, RESET DATA", modals.resetConfirmRect.centerX, modals.resetConfirmRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -870,44 +746,44 @@ class SkyTalonHudAndModals(
         worldH: Float,
     ) {
         val cx = leftX + worldW * 0.5f
-        val cy = bottomY + worldH * 0.5f
-        val cardW = 408f
-        val cardH = 520f
-        cardRect.set(cx - cardW * 0.5f, cy - cardH * 0.5f, cardW, cardH)
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+        modals.recomputeAbout(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modals.card, GameUiPalette.ACCENT_PRIMARY)
 
-        aboutPrivacyRect.set(cardRect.x + 24f, cardRect.y + 150f, cardW - 48f, 50f)
-        aboutRateRect.set(cardRect.x + 24f, cardRect.y + 88f, cardW - 48f, 50f)
-        modalCloseRect.set(cardRect.x + 24f, cardRect.y + 22f, cardW - 48f, 52f)
-
+        val pill = modals.aboutTrustPill
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - 166f, cardRect.y + cardH - 273f, 332f, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, aboutPrivacyRect, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, aboutRateRect, GameUiPalette.SURFACE_ELEVATED, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, modalCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, pill.x, pill.y, pill.w, pill.h, pill.h * 0.5f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.aboutPrivacyRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.aboutRateRect, GameUiPalette.SURFACE_ELEVATED, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, modals.modalCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
         val font = sprites.font
         val logo = sprites.happyPuppyLogo
-        val lw = 180f
+        val lw = SkyTalonModalLayouts.ABOUT_LOGO_SIZE
         val lh = lw * (logo.height.toFloat() / logo.width.toFloat())
-        batch.draw(logo, cx - lw * 0.5f, cardRect.y + cardH - 130f, lw, lh)
+        batch.draw(logo, cx - lw * 0.5f, modals.aboutLogoBottomY, lw, lh)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SKY TALON 1945", cx, cardRect.y + cardH - 156f, 0.70f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", cx, cardRect.y + cardH - 190f, 0.44f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit vertical shmup by Happy Puppy Apps", cx, cardRect.y + cardH - 224f, 0.40f, GameUiPalette.TEXT_PRIMARY)
-        val trustText = "Offline - Ad-free - No data collected"
-        val baseTrustScale = 0.42f
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SKY TALON 1945", cx, modals.aboutNameY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", cx, modals.aboutVersionY, SkyTalonTypography.ABOUT_VERSION, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, SkyTalonCopy.ABOUT_TAGLINE, cx, modals.aboutTaglineY, SkyTalonTypography.ABOUT_TAGLINE, GameUiPalette.TEXT_PRIMARY)
+
+        val trustText = SkyTalonCopy.ABOUT_TRUST_TEXT
+        val maxTrustW = pill.w - SkyTalonModalLayouts.ABOUT_TRUST_TEXT_INSET * 2f
+        val baseTrustScale = SkyTalonTypography.ABOUT_TRUST
         font.data.setScale(baseTrustScale)
         layout.setText(font, trustText)
-        val trustScale = if (layout.width > 308f && layout.width > 0f) baseTrustScale * (308f / layout.width) else baseTrustScale
-        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, cx, cardRect.y + cardH - 258f, trustScale, GameUiPalette.ACCENT_SUCCESS)
+        val trustScale = if (layout.width > maxTrustW && layout.width > 0f) {
+            baseTrustScale * (maxTrustW / layout.width)
+        } else {
+            baseTrustScale
+        }
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, pill.centerX, pill.centerY, trustScale, GameUiPalette.ACCENT_SUCCESS)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", aboutPrivacyRect.centerX, aboutPrivacyRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE ON GOOGLE PLAY", aboutRateRect.centerX, aboutRateRect.centerY, 0.48f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", modalCloseRect.centerX, modalCloseRect.centerY, 0.54f, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", modals.aboutPrivacyRect.centerX, modals.aboutPrivacyRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE ON GOOGLE PLAY", modals.aboutRateRect.centerX, modals.aboutRateRect.centerY, SkyTalonTypography.SECONDARY_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", modals.modalCloseRect.centerX, modals.modalCloseRect.centerY, SkyTalonTypography.PRIMARY_BUTTON, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -923,7 +799,7 @@ class SkyTalonHudAndModals(
 
         when (subModal) {
             ActiveSubModal.HOW_TO_PLAY -> {
-                if (modalCloseRect.contains(wx, wy)) {
+                if (modals.modalCloseRect.contains(wx, wy)) {
                     onPlayClickSfx()
                     subModal = ActiveSubModal.NONE
                     return true
@@ -932,12 +808,12 @@ class SkyTalonHudAndModals(
             }
             ActiveSubModal.SETTINGS -> return handleSettingsTap(wx, wy)
             ActiveSubModal.RESET_CONFIRM -> {
-                if (resetCancelRect.contains(wx, wy)) {
+                if (modals.resetCancelRect.contains(wx, wy)) {
                     onPlayClickSfx()
                     subModal = ActiveSubModal.SETTINGS
                     return true
                 }
-                if (resetConfirmRect.contains(wx, wy)) {
+                if (modals.resetConfirmRect.contains(wx, wy)) {
                     onPlayClickSfx()
                     engine.resetAllProgress()
                     onSaveSettings()
@@ -949,15 +825,15 @@ class SkyTalonHudAndModals(
             }
             ActiveSubModal.ABOUT -> {
                 when {
-                    aboutPrivacyRect.contains(wx, wy) -> {
+                    modals.aboutPrivacyRect.contains(wx, wy) -> {
                         onPlayClickSfx()
                         onOpenPrivacyPolicy()
                     }
-                    aboutRateRect.contains(wx, wy) -> {
+                    modals.aboutRateRect.contains(wx, wy) -> {
                         onPlayClickSfx()
                         onRateApp()
                     }
-                    modalCloseRect.contains(wx, wy) -> {
+                    modals.modalCloseRect.contains(wx, wy) -> {
                         onPlayClickSfx()
                         subModal = ActiveSubModal.NONE
                     }
@@ -980,13 +856,13 @@ class SkyTalonHudAndModals(
 
     private fun handleTitleTap(wx: Float, wy: Float): Boolean {
         when {
-            engine.hasSavedCampaign() && titleContinueRect.contains(wx, wy) -> {
+            engine.hasSavedCampaign() && modals.titleContinueRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 hangarOverlay.resetBanner()
                 engine.continueCampaign()
                 return true
             }
-            titleCampaignRect.contains(wx, wy) -> {
+            modals.titleCampaignRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 selectedModeForNext = GameMode.CAMPAIGN
                 selectedDiffForNext = engine.difficulty
@@ -994,7 +870,7 @@ class SkyTalonHudAndModals(
                 engine.openAircraftSelect(GameMode.CAMPAIGN)
                 return true
             }
-            titleArcadeRect.contains(wx, wy) -> {
+            modals.titleArcadeRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 selectedModeForNext = GameMode.ARCADE_1945
                 selectedDiffForNext = engine.difficulty
@@ -1002,17 +878,17 @@ class SkyTalonHudAndModals(
                 engine.openAircraftSelect(GameMode.ARCADE_1945)
                 return true
             }
-            titleHowToRect.contains(wx, wy) -> {
+            modals.titleHowToRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.HOW_TO_PLAY
                 return true
             }
-            titleSettingsRect.contains(wx, wy) -> {
+            modals.titleSettingsRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.SETTINGS
                 return true
             }
-            titleAboutRect.contains(wx, wy) -> {
+            modals.titleAboutRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.ABOUT
                 return true
@@ -1023,26 +899,26 @@ class SkyTalonHudAndModals(
 
     private fun handleAircraftSelectTap(wx: Float, wy: Float): Boolean {
         for (i in AircraftCatalog.ALL.indices) {
-            if (aircraftCardRects[i].contains(wx, wy)) {
+            if (modals.aircraftCardRects[i].contains(wx, wy)) {
                 onPlayClickSfx()
                 selectedAircraftForNext = AircraftCatalog.ALL[i].id
                 return true
             }
         }
         for (i in Difficulty.entries.indices) {
-            if (diffRects[i].contains(wx, wy)) {
+            if (modals.diffRects[i].contains(wx, wy)) {
                 onPlayClickSfx()
                 selectedDiffForNext = Difficulty.entries[i]
                 return true
             }
         }
-        if (selectLaunchRect.contains(wx, wy)) {
+        if (modals.selectLaunchRect.contains(wx, wy)) {
             onPlayClickSfx()
             engine.startNewGame(selectedModeForNext, selectedAircraftForNext, selectedDiffForNext)
             onSaveSettings()
             return true
         }
-        if (selectBackRect.contains(wx, wy)) {
+        if (modals.selectBackRect.contains(wx, wy)) {
             onPlayClickSfx()
             engine.returnToMenu()
             return true
@@ -1052,22 +928,22 @@ class SkyTalonHudAndModals(
 
     private fun handlePauseTap(wx: Float, wy: Float): Boolean {
         when {
-            primaryModalBtn.contains(wx, wy) -> {
+            modals.primaryModalBtn.contains(wx, wy) -> {
                 onPlayClickSfx()
                 engine.resumeGame()
                 return true
             }
-            secondaryModalBtn.contains(wx, wy) -> {
+            modals.secondaryModalBtn.contains(wx, wy) -> {
                 onPlayClickSfx()
                 engine.startMissionSortie()
                 return true
             }
-            tertiaryModalBtn.contains(wx, wy) -> {
+            modals.tertiaryModalBtn.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.SETTINGS
                 return true
             }
-            quaternaryModalBtn.contains(wx, wy) -> {
+            modals.quaternaryModalBtn.contains(wx, wy) -> {
                 onPlayClickSfx()
                 onSaveSettings()
                 engine.returnToMenu()
@@ -1078,7 +954,7 @@ class SkyTalonHudAndModals(
     }
 
     private fun handleDebriefTap(wx: Float, wy: Float): Boolean {
-        if (primaryModalBtn.contains(wx, wy)) {
+        if (modals.primaryModalBtn.contains(wx, wy)) {
             onPlayClickSfx()
             if (engine.mode == GameMode.CAMPAIGN) {
                 hangarOverlay.resetBanner()
@@ -1089,7 +965,7 @@ class SkyTalonHudAndModals(
             onSaveSettings()
             return true
         }
-        if (secondaryModalBtn.contains(wx, wy)) {
+        if (modals.secondaryModalBtn.contains(wx, wy)) {
             onPlayClickSfx()
             onSaveSettings()
             engine.returnToMenu()
@@ -1099,13 +975,13 @@ class SkyTalonHudAndModals(
     }
 
     private fun handleEndTap(wx: Float, wy: Float): Boolean {
-        if (primaryModalBtn.contains(wx, wy)) {
+        if (modals.primaryModalBtn.contains(wx, wy)) {
             onPlayClickSfx()
             engine.startNewGame(engine.mode, engine.selectedAircraft, engine.difficulty)
             onSaveSettings()
             return true
         }
-        if (secondaryModalBtn.contains(wx, wy)) {
+        if (modals.secondaryModalBtn.contains(wx, wy)) {
             onPlayClickSfx()
             onSaveSettings()
             engine.returnToMenu()
@@ -1117,24 +993,24 @@ class SkyTalonHudAndModals(
     private fun handleSettingsTap(wx: Float, wy: Float): Boolean {
         val s = engine.settings
         when {
-            setSoundRect.contains(wx, wy) -> {
+            modals.setSoundRect.contains(wx, wy) -> {
                 engine.settings = s.copy(soundEnabled = !s.soundEnabled)
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setMusicRect.contains(wx, wy) -> {
+            modals.setMusicRect.contains(wx, wy) -> {
                 val modes = MusicMode.entries
                 val next = modes[(s.musicMode.ordinal + 1) % modes.size]
                 engine.settings = s.copy(musicMode = next)
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setHapticsRect.contains(wx, wy) -> {
+            modals.setHapticsRect.contains(wx, wy) -> {
                 engine.settings = s.copy(hapticsEnabled = !s.hapticsEnabled)
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setControlsRect.contains(wx, wy) -> {
+            modals.setControlsRect.contains(wx, wy) -> {
                 val next = if (s.controlScheme == ControlScheme.TOUCH_DRAG) {
                     ControlScheme.VIRTUAL_STICK
                 } else {
@@ -1144,25 +1020,25 @@ class SkyTalonHudAndModals(
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setHandRect.contains(wx, wy) -> {
+            modals.setHandRect.contains(wx, wy) -> {
                 engine.settings = s.copy(leftHandedDeck = !s.leftHandedDeck)
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setReducedRect.contains(wx, wy) -> {
+            modals.setReducedRect.contains(wx, wy) -> {
                 engine.settings = s.copy(reducedMotion = !s.reducedMotion)
                 onPlayClickSfx()
                 onSaveSettings()
             }
-            setAboutRect.contains(wx, wy) -> {
+            modals.setAboutRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.ABOUT
             }
-            setResetRect.contains(wx, wy) -> {
+            modals.setResetRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.RESET_CONFIRM
             }
-            setCloseRect.contains(wx, wy) -> {
+            modals.setCloseRect.contains(wx, wy) -> {
                 onPlayClickSfx()
                 subModal = ActiveSubModal.NONE
             }
@@ -1204,8 +1080,8 @@ class SkyTalonHudAndModals(
         y: Float,
         valueColor: Color,
     ) {
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, lx, y, 0.42f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawRightText(batch, font, layout, value, rx, y, 0.46f, valueColor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, label, lx, y, SkyTalonTypography.DEBRIEF_STAT_LABEL, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawRightText(batch, font, layout, value, rx, y, SkyTalonTypography.DEBRIEF_STAT_VALUE, valueColor)
     }
 
     private fun drawSettingRow(
@@ -1216,9 +1092,10 @@ class SkyTalonHudAndModals(
         value: String,
         highlight: Boolean,
     ) {
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + 14f, rect.centerY, 0.43f, GameUiPalette.TEXT_PRIMARY)
+        val inset = SkyTalonModalLayouts.SETTINGS_ROW_TEXT_INSET
+        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + inset, rect.centerY, SkyTalonTypography.SETTINGS_ROW_LABEL, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawRightText(
-            batch, font, layout, value, rect.x + rect.w - 14f, rect.centerY, 0.43f,
+            batch, font, layout, value, rect.right - inset, rect.centerY, SkyTalonTypography.SETTINGS_ROW_VALUE,
             if (highlight) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
         )
     }

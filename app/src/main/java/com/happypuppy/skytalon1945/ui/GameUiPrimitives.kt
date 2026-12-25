@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.happypuppy.skytalon1945.sim.UiRect
 
 data class AppBuildInfo(
     val versionName: String = "1.0.0",
@@ -38,26 +39,7 @@ object GameUiPalette {
     val ACCENT_SUCCESS: Color = Color.valueOf("34D399")
 }
 
-data class HitRect(
-    var x: Float = 0f,
-    var y: Float = 0f,
-    var w: Float = 0f,
-    var h: Float = 0f,
-) {
-    fun set(nx: Float, ny: Float, nw: Float, nh: Float): HitRect {
-        x = nx
-        y = ny
-        w = nw
-        h = nh
-        return this
-    }
-
-    fun contains(px: Float, py: Float): Boolean =
-        px >= x && px <= x + w && py >= y && py <= y + h
-
-    val centerX: Float get() = x + w * 0.5f
-    val centerY: Float get() = y + h * 0.5f
-}
+typealias HitRect = UiRect
 
 object GameUiPrimitives {
     fun enableAlphaBlend() {
