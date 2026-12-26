@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.skytalon1945.render.SkyTalonSprites
 import com.happypuppy.skytalon1945.sim.AircraftCatalog
 import com.happypuppy.skytalon1945.sim.AircraftId
+import com.happypuppy.skytalon1945.sim.CombatSystems
 import com.happypuppy.skytalon1945.sim.ControlScheme
 import com.happypuppy.skytalon1945.sim.Difficulty
 import com.happypuppy.skytalon1945.sim.GameMode
@@ -20,6 +21,8 @@ import com.happypuppy.skytalon1945.sim.SkyTalonEngine
 import com.happypuppy.skytalon1945.sim.SkyTalonLayout
 import com.happypuppy.skytalon1945.sim.SkyTalonModalLayouts
 import com.happypuppy.skytalon1945.sim.SkyTalonTypography
+import kotlin.math.ceil
+import kotlin.math.sin
 
 private enum class ActiveSubModal {
     NONE,
@@ -62,6 +65,8 @@ class SkyTalonHudAndModals(
     private val splashMutedColor = Color()
     private val weapInactiveBg = Color(0.09f, 0.12f, 0.22f, 0.9f)
     private val resetRowBg = Color(0.32f, 0.11f, 0.16f, 0.95f)
+    private val superChargingTint = Color(0.96f, 0.62f, 0.04f, 0.20f)
+    private val superReadyRimColor = Color()
 
     fun updateViewportBounds(worldH: Float, safeInsets: SafeInsets) {
         val livePause = SkyTalonLayout.computePauseButtonRect(worldH, safeInsets.top)
@@ -286,41 +291,225 @@ class SkyTalonHudAndModals(
             GameUiPrimitives.drawRoundedRectFilled(shapes, tel.x, tel.y + 8f, (tel.w * chargeFrac).coerceAtLeast(8f), 14f, 6f, cCol)
         }
 
-        // WEAP cycle button
+        // WEAP cycle button (icon + active weapon short code + cycle arrows)
+        val weapBtn = deck.weapButton
+        val hasActiveOrdnance = p.activeSelectableWeapon != null
+        val canCycleOrdnance = p.unlockedSelectable.isNotEmpty()
+        if (hasActiveOrdnance) {
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes,
+                weapBtn.x - 1.5f,
+                weapBtn.y - 1.5f,
+                weapBtn.w + 3f,
+                weapBtn.h + 3f,
+                13.5f,
+                GameUiPalette.ACCENT_PRIMARY,
+            )
+        }
         GameUiPrimitives.drawButtonFilled(
             shapes,
-            deck.weapButton,
-            if (p.activeSelectableWeapon != null) GameUiPalette.SURFACE_ELEVATED else weapInactiveBg,
+            weapBtn,
+            if (hasActiveOrdnance) GameUiPalette.SURFACE_ELEVATED else weapInactiveBg,
             12f,
         )
+        SkyTalonUiIcons.drawWeaponIcon(
+            shapes = shapes,
+            weapon = p.activeSelectableWeapon,
+            cx = weapBtn.x + WEAP_ICON_OFFSET_X,
+            cy = weapBtn.centerY,
+            primaryColor = if (hasActiveOrdnance) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_PRIMARY,
+            accentColor = if (hasActiveOrdnance) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY,
+            scale = 1.0f,
+        )
+        SkyTalonUiIcons.drawSwapArrowsIcon(
+            shapes = shapes,
+            cx = weapBtn.x + weapBtn.w - WEAP_SWAP_INSET_X,
+            cy = weapBtn.centerY,
+            color = if (canCycleOrdnance) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
+            scale = 0.72f,
+        )
 
-        // ROLL / BOMB / SUPER action buttons
+        // ROLL / BOMB / SUPER icon action buttons
         val rollReady = if (engine.mode == GameMode.CAMPAIGN) {
             p.rollCooldownTimer <= 0f && !p.isRolling
         } else {
             p.arcadeRollCharges > 0 && !p.isRolling
         }
+        val rollCoolingDown = engine.mode == GameMode.CAMPAIGN && !rollReady && !p.isRolling && p.rollCooldownTimer > 0f
         val bombReady = p.bombs > 0
         val superReady = p.chargeMeter >= SkyTalonConstants.CHARGE_SUPER_MAX
 
+        // 1. Barrel Roll button
+        val rollBtn = deck.rollButton
+        val rollBg = when {
+            p.isRolling -> GameUiPalette.ACCENT_SUCCESS
+            rollReady -> GameUiPalette.ACCENT_PRIMARY
+            else -> GameUiPalette.SURFACE_ELEVATED
+        }
+        GameUiPrimitives.drawButtonFilled(shapes, rollBtn, rollBg, 14f)
+        if (engine.mode == GameMode.CAMPAIGN) {
+            if (rollCoolingDown) {
+                val maxCd = CombatSystems.effectiveRollCooldown(p.rollCoolers).coerceAtLeast(0.1f)
+                val readyFrac = (1f - p.rollCooldownTimer / maxCd).coerceIn(0f, 1f)
+                val barX = rollBtn.x + 8f
+                val barY = rollBtn.y + 6f
+                val barW = rollBtn.w - 16f
+                GameUiPrimitives.drawRoundedRectFilled(shapes, barX, barY, barW, 5f, 2.5f, GameUiPalette.BG_CANVAS)
+                if (readyFrac > 0.02f) {
+                    GameUiPrimitives.drawRoundedRectFilled(
+                        shapes,
+                        barX,
+                        barY,
+                        (barW * readyFrac).coerceAtLeast(5f),
+                        5f,
+                        2.5f,
+                        GameUiPalette.ACCENT_PRIMARY,
+                    )
+                }
+                SkyTalonUiIcons.drawBarrelRollIcon(
+                    shapes = shapes,
+                    cx = rollBtn.centerX - 9f,
+                    cy = rollBtn.centerY + 6f,
+                    primaryColor = GameUiPalette.TEXT_SECONDARY,
+                    accentColor = GameUiPalette.BORDER_SUBTLE,
+                    scale = 0.84f,
+                )
+                // Compact cooldown tenths badge pill
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes,
+                    rollBtn.x + rollBtn.w - COOLDOWN_PILL_W - 4f,
+                    rollBtn.y + 14f,
+                    COOLDOWN_PILL_W,
+                    COOLDOWN_PILL_H,
+                    6f,
+                    GameUiPalette.BG_CANVAS,
+                )
+            } else {
+                SkyTalonUiIcons.drawBarrelRollIcon(
+                    shapes = shapes,
+                    cx = rollBtn.centerX,
+                    cy = rollBtn.centerY,
+                    primaryColor = GameUiPalette.BG_CANVAS,
+                    accentColor = GameUiPalette.SURFACE_ELEVATED,
+                    scale = 1.16f,
+                )
+            }
+        } else {
+            // Arcade 1945 mode: barrel roll icon + compact numeric charge badge
+            SkyTalonUiIcons.drawBarrelRollIcon(
+                shapes = shapes,
+                cx = rollBtn.centerX - 6f,
+                cy = rollBtn.centerY + 3f,
+                primaryColor = if (rollReady || p.isRolling) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
+                accentColor = if (rollReady || p.isRolling) GameUiPalette.SURFACE_ELEVATED else GameUiPalette.BORDER_SUBTLE,
+                scale = 1.00f,
+            )
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes,
+                rollBtn.x + rollBtn.w - COUNT_BADGE_SIZE - 4f,
+                rollBtn.y + 4f,
+                COUNT_BADGE_SIZE,
+                COUNT_BADGE_SIZE,
+                6f,
+                if (rollReady || p.isRolling) GameUiPalette.BG_CANVAS else GameUiPalette.SURFACE_HUD,
+            )
+        }
+
+        // 2. Megabomb button (aerial bomb icon + compact numeric count badge)
+        val bombBtn = deck.bombButton
         GameUiPrimitives.drawButtonFilled(
             shapes,
-            deck.rollButton,
-            if (rollReady) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED,
-            14f,
-        )
-        GameUiPrimitives.drawButtonFilled(
-            shapes,
-            deck.bombButton,
+            bombBtn,
             if (bombReady) GameUiPalette.ACCENT_DANGER else GameUiPalette.SURFACE_ELEVATED,
             14f,
         )
-        GameUiPrimitives.drawButtonFilled(
-            shapes,
-            deck.superButton,
-            if (superReady) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED,
-            14f,
+        SkyTalonUiIcons.drawBombIcon(
+            shapes = shapes,
+            cx = bombBtn.centerX - 6f,
+            cy = bombBtn.centerY + 3f,
+            primaryColor = if (bombReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
+            accentColor = if (bombReady) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE,
+            detailColor = if (bombReady) GameUiPalette.TEXT_PRIMARY else GameUiPalette.SURFACE_HUD,
+            scale = 1.06f,
         )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            bombBtn.x + bombBtn.w - COUNT_BADGE_SIZE - 4f,
+            bombBtn.y + 4f,
+            COUNT_BADGE_SIZE,
+            COUNT_BADGE_SIZE,
+            6f,
+            if (bombReady) GameUiPalette.BG_CANVAS else GameUiPalette.SURFACE_HUD,
+        )
+
+        // 3. Super Attack button (lightning bolt icon + charge bar / ready pulse rim)
+        val superBtn = deck.superButton
+        if (superReady) {
+            val pulse = if (engine.settings.reducedMotion) 1f else 0.65f + 0.35f * sin(elapsed * 8f)
+            superReadyRimColor.set(
+                GameUiPalette.TEXT_PRIMARY.r,
+                GameUiPalette.TEXT_PRIMARY.g,
+                GameUiPalette.TEXT_PRIMARY.b,
+                pulse,
+            )
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes,
+                superBtn.x - 2f,
+                superBtn.y - 2f,
+                superBtn.w + 4f,
+                superBtn.h + 4f,
+                16f,
+                superReadyRimColor,
+            )
+            GameUiPrimitives.drawButtonFilled(shapes, superBtn, GameUiPalette.ACCENT_WARN, 14f)
+            SkyTalonUiIcons.drawSuperLightningIcon(
+                shapes = shapes,
+                cx = superBtn.centerX,
+                cy = superBtn.centerY,
+                primaryColor = GameUiPalette.BG_CANVAS,
+                accentColor = GameUiPalette.TEXT_PRIMARY,
+                scale = 1.22f,
+                showSparks = true,
+            )
+        } else {
+            GameUiPrimitives.drawButtonFilled(shapes, superBtn, GameUiPalette.SURFACE_ELEVATED, 14f)
+            if (chargeFrac > 0.02f) {
+                val fillH = ((superBtn.h - 12f) * chargeFrac).coerceAtLeast(6f)
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes,
+                    superBtn.x + 4f,
+                    superBtn.y + 4f,
+                    superBtn.w - 8f,
+                    fillH,
+                    10f,
+                    superChargingTint,
+                )
+            }
+            val barX = superBtn.x + 8f
+            val barY = superBtn.y + 6f
+            val barW = superBtn.w - 16f
+            GameUiPrimitives.drawRoundedRectFilled(shapes, barX, barY, barW, 5f, 2.5f, GameUiPalette.BG_CANVAS)
+            if (chargeFrac > 0.02f) {
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes,
+                    barX,
+                    barY,
+                    (barW * chargeFrac).coerceAtLeast(5f),
+                    5f,
+                    2.5f,
+                    GameUiPalette.ACCENT_WARN,
+                )
+            }
+            SkyTalonUiIcons.drawSuperLightningIcon(
+                shapes = shapes,
+                cx = superBtn.centerX,
+                cy = superBtn.centerY + 4f,
+                primaryColor = GameUiPalette.TEXT_SECONDARY,
+                accentColor = if (chargeFrac >= 0.5f) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE,
+                scale = 1.02f,
+                showSparks = chargeFrac >= 0.5f,
+            )
+        }
 
         shapes.end()
 
@@ -350,32 +539,56 @@ class SkyTalonHudAndModals(
         }
         GameUiPrimitives.drawLeftText(batch, font, layout, superText, tel.x, tel.y + 38f, SkyTalonTypography.HUD_TELEMETRY, if (superReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_PRIMARY)
 
-        val weapTitle = p.activeSelectableWeapon?.shortCode ?: "MAIN GUN"
+        // Active weapon short code (paired with leading weapon icon & trailing swap arrows)
+        val weapTitle = p.activeSelectableWeapon?.shortCode ?: "MAIN"
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "WEAP: $weapTitle",
-            deck.weapButton.centerX, deck.weapButton.centerY, SkyTalonTypography.ACTION_DECK_WEAP,
-            if (p.activeSelectableWeapon != null) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            batch,
+            font,
+            layout,
+            weapTitle,
+            weapBtn.x + WEAP_LABEL_CENTER_OFFSET_X,
+            weapBtn.centerY,
+            SkyTalonTypography.ACTION_DECK_WEAP,
+            if (hasActiveOrdnance) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_PRIMARY,
         )
 
-        val rollLabel = if (engine.mode == GameMode.CAMPAIGN) {
-            if (rollReady) "ROLL" else String.format("%.1f", p.rollCooldownTimer)
+        // Barrel Roll numeric badge (Arcade charges or Campaign cooldown tenths pill)
+        if (engine.mode == GameMode.CAMPAIGN) {
+            if (rollCoolingDown) {
+                GameUiPrimitives.drawCenteredText(
+                    batch,
+                    font,
+                    layout,
+                    cooldownTenthsString(p.rollCooldownTimer),
+                    rollBtn.x + rollBtn.w - COOLDOWN_PILL_W * 0.5f - 4f,
+                    rollBtn.y + 14f + COOLDOWN_PILL_H * 0.5f,
+                    SkyTalonTypography.ACTION_DECK_BUTTON,
+                    GameUiPalette.TEXT_PRIMARY,
+                )
+            }
         } else {
-            "ROLL ${p.arcadeRollCharges}"
+            GameUiPrimitives.drawCenteredText(
+                batch,
+                font,
+                layout,
+                countString(p.arcadeRollCharges),
+                rollBtn.x + rollBtn.w - COUNT_BADGE_SIZE * 0.5f - 4f,
+                rollBtn.y + 4f + COUNT_BADGE_SIZE * 0.5f,
+                SkyTalonTypography.ACTION_DECK_BUTTON,
+                if (rollReady || p.isRolling) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            )
         }
+
+        // Megabomb numeric count badge
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, rollLabel,
-            deck.rollButton.centerX, deck.rollButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
-            if (rollReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
-        )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "BOMB ${p.bombs}",
-            deck.bombButton.centerX, deck.bombButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
-            if (bombReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
-        )
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "SUPER",
-            deck.superButton.centerX, deck.superButton.centerY, SkyTalonTypography.ACTION_DECK_BUTTON,
-            if (superReady) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
+            batch,
+            font,
+            layout,
+            countString(p.bombs),
+            bombBtn.x + bombBtn.w - COUNT_BADGE_SIZE * 0.5f - 4f,
+            bombBtn.y + 4f + COUNT_BADGE_SIZE * 0.5f,
+            SkyTalonTypography.ACTION_DECK_BUTTON,
+            if (bombReady) GameUiPalette.ACCENT_DANGER else GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()
     }
@@ -1258,5 +1471,25 @@ class SkyTalonHudAndModals(
             batch, font, layout, value, rect.right - SkyTalonModalLayouts.SETTINGS_ROW_VALUE_INSET, rect.centerY, SkyTalonTypography.SETTINGS_ROW_VALUE,
             if (highlight) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
         )
+    }
+
+    companion object {
+        const val WEAP_ICON_OFFSET_X = 24f
+        const val WEAP_SWAP_INSET_X = 18f
+        const val WEAP_LABEL_CENTER_OFFSET_X = 88f
+        const val COUNT_BADGE_SIZE = 22f
+        const val COOLDOWN_PILL_W = 34f
+        const val COOLDOWN_PILL_H = 22f
+
+        private val COUNT_STRINGS = Array(100) { it.toString() }
+        private val TENTHS_STRINGS = Array(100) { i -> "${i / 10}.${i % 10}" }
+
+        fun countString(count: Int): String =
+            COUNT_STRINGS[count.coerceIn(0, COUNT_STRINGS.lastIndex)]
+
+        fun cooldownTenthsString(seconds: Float): String {
+            val tenths = ceil((seconds.coerceAtLeast(0f) * 10f).toDouble()).toInt()
+            return TENTHS_STRINGS[tenths.coerceIn(0, TENTHS_STRINGS.lastIndex)]
+        }
     }
 }

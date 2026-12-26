@@ -36,7 +36,11 @@ object SkyTalonUiControls {
     const val MIN_TOUCH_TARGET: Float = 64f
     const val MIN_GAP: Float = 11f
 
-    fun controlsForViewport(worldW: Float = 540f, worldH: Float = 960f): List<SkyTalonIconControlSpec> {
+    fun controlsForViewport(
+        worldW: Float = 540f,
+        worldH: Float = 960f,
+        leftHandedDeck: Boolean = false,
+    ): List<SkyTalonIconControlSpec> {
         val m = SkyTalonModalLayouts()
         val list = mutableListOf<SkyTalonIconControlSpec>()
 
@@ -52,6 +56,37 @@ object SkyTalonUiControls {
                 SkyTalonLayout.PAUSE_BTN_SIZE,
                 SkyTalonLayout.PAUSE_BTN_SIZE,
             ),
+        )
+
+        // Bottom Gameplay Action Deck (WEAP cycle, Barrel Roll, Megabomb, Super Attack)
+        val deck = SkyTalonLayout.computeActionDeck(leftHandedDeck)
+        list += SkyTalonIconControlSpec(
+            id = "deck_weap",
+            screen = SkyTalonControlScreen.HUD,
+            contentDescription = "Cycle secondary ordnance weapon",
+            tier = SkyTalonControlTier.ICON_AND_LABEL,
+            bounds = UiRect(deck.weapButton.x, deck.weapButton.y, deck.weapButton.w, deck.weapButton.h),
+        )
+        list += SkyTalonIconControlSpec(
+            id = "deck_roll",
+            screen = SkyTalonControlScreen.HUD,
+            contentDescription = "Barrel roll evasion maneuver",
+            tier = SkyTalonControlTier.ICON_ONLY,
+            bounds = UiRect(deck.rollButton.x, deck.rollButton.y, deck.rollButton.w, deck.rollButton.h),
+        )
+        list += SkyTalonIconControlSpec(
+            id = "deck_bomb",
+            screen = SkyTalonControlScreen.HUD,
+            contentDescription = "Detonate megabomb",
+            tier = SkyTalonControlTier.ICON_ONLY,
+            bounds = UiRect(deck.bombButton.x, deck.bombButton.y, deck.bombButton.w, deck.bombButton.h),
+        )
+        list += SkyTalonIconControlSpec(
+            id = "deck_super",
+            screen = SkyTalonControlScreen.HUD,
+            contentDescription = "Fire charged super attack",
+            tier = SkyTalonControlTier.ICON_ONLY,
+            bounds = UiRect(deck.superButton.x, deck.superButton.y, deck.superButton.w, deck.superButton.h),
         )
 
         // Title modal
@@ -79,6 +114,9 @@ object SkyTalonUiControls {
         // Hangar Shop
         val hangar = HangarModalLayout()
         hangar.recompute(0f, 0f, worldW, worldH, HangarTab.ALWAYS_ON, 0)
+        list += SkyTalonIconControlSpec("hangar_tab_always", SkyTalonControlScreen.HANGAR, "Always-on weapons tab", SkyTalonControlTier.ICON_AND_LABEL, hangar.tabRects[0].copy())
+        list += SkyTalonIconControlSpec("hangar_tab_ordnance", SkyTalonControlScreen.HANGAR, "Selectable ordnance tab", SkyTalonControlTier.ICON_AND_LABEL, hangar.tabRects[1].copy())
+        list += SkyTalonIconControlSpec("hangar_tab_defense", SkyTalonControlScreen.HANGAR, "Defense supplies tab", SkyTalonControlTier.ICON_AND_LABEL, hangar.tabRects[2].copy())
         list += SkyTalonIconControlSpec("hangar_main_menu", SkyTalonControlScreen.HANGAR, "Save and return to main menu", SkyTalonControlTier.ICON_AND_LABEL, hangar.menuRect.copy())
 
         // How To Play modal

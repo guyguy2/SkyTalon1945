@@ -88,14 +88,25 @@ class HangarShopOverlay(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Tabs
+        // Tabs (stacked icon over label)
         for (i in HangarTab.entries.indices) {
-            val selected = HangarTab.entries[i] == activeTab
+            val tab = HangarTab.entries[i]
+            val selected = tab == activeTab
+            val tr = tabRects[i]
             val bg = if (selected) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
-            GameUiPrimitives.drawButtonFilled(shapes, tabRects[i], bg, 10f)
+            val iconPrimary = if (selected) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+            val iconAccent = if (selected) GameUiPalette.SURFACE_ELEVATED else GameUiPalette.ACCENT_PRIMARY
+            GameUiPrimitives.drawButtonFilled(shapes, tr, bg, 10f)
+            val iconCy = tr.centerY + TAB_ICON_OFFSET_Y
+            when (tab) {
+                HangarTab.ALWAYS_ON -> SkyTalonUiIcons.drawTwinCannonIcon(shapes, tr.centerX, iconCy, iconPrimary, iconAccent, scale = 0.78f)
+                HangarTab.ORDNANCE -> SkyTalonUiIcons.drawRocketIcon(shapes, tr.centerX, iconCy, iconPrimary, iconAccent, scale = 0.78f)
+                HangarTab.DEFENSE -> SkyTalonUiIcons.drawShieldIcon(shapes, tr.centerX, iconCy, iconPrimary, bg, scale = 0.80f)
+            }
         }
 
         // Item rows
+        val p = engine.player
         for (i in 0 until rowCount) {
             val row = rowRects[i]
             GameUiPrimitives.drawRoundedRectFilled(
@@ -107,40 +118,56 @@ class HangarShopOverlay(
                 12f,
                 GameUiPalette.SURFACE_ELEVATED,
             )
-            if (activeTab == HangarTab.ORDNANCE) {
-                val w = SelectableWeaponId.entries[i]
-                val owned = w in engine.player.unlockedSelectable
-                if (owned) {
-                    val active = engine.player.activeSelectableWeapon == w
-                    GameUiPrimitives.drawButtonFilled(
-                        shapes,
-                        rowActionRects[i],
-                        if (active) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_PRIMARY,
-                        10f,
-                    )
-                    GameUiPrimitives.drawButtonFilled(
-                        shapes,
-                        rowSellRects[i],
-                        if (pendingSellConfirm == w) GameUiPalette.ACCENT_DANGER else GameUiPalette.BORDER_SUBTLE,
-                        10f,
-                    )
-                } else {
-                    val canBuy = engine.credits >= w.cost
-                    GameUiPrimitives.drawButtonFilled(
-                        shapes,
-                        rowActionRects[i],
-                        if (canBuy) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE,
-                        10f,
-                    )
+            val actRect = rowActionRects[i]
+            val actIconCy = actRect.centerY + ACTION_ICON_OFFSET_Y
+            when (activeTab) {
+                HangarTab.ALWAYS_ON -> {
+                    val item = AlwaysWeaponId.entries[i]
+                    val tier = p.alwaysTiers[item] ?: 0
+                    val nextCost = HangarShop.nextAlwaysWeaponCost(item, tier)
+                    val affordable = nextCost != null && engine.credits >= nextCost
+                    val actBg = if (affordable) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE
+                    val actFg = if (affordable) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+                    GameUiPrimitives.drawButtonFilled(shapes, actRect, actBg, 10f)
+                    if (nextCost == null) {
+                        SkyTalonUiIcons.drawCheckIcon(shapes, actRect.centerX, actIconCy, GameUiPalette.ACCENT_SUCCESS, scale = 0.72f)
+                    } else {
+                        SkyTalonUiIcons.drawCoinIcon(shapes, actRect.centerX, actIconCy, actFg, actBg, scale = 0.74f)
+                    }
                 }
-            } else {
-                val affordable = isRowAffordable(i)
-                GameUiPrimitives.drawButtonFilled(
-                    shapes,
-                    rowActionRects[i],
-                    if (affordable) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
-                    10f,
-                )
+                HangarTab.ORDNANCE -> {
+                    val w = SelectableWeaponId.entries[i]
+                    val owned = w in p.unlockedSelectable
+                    if (owned) {
+                        val active = p.activeSelectableWeapon == w
+                        val actBg = if (active) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_PRIMARY
+                        GameUiPrimitives.drawButtonFilled(shapes, actRect, actBg, 10f)
+                        if (active) {
+                            SkyTalonUiIcons.drawCheckIcon(shapes, actRect.centerX, actIconCy, GameUiPalette.BG_CANVAS, scale = 0.72f)
+                        } else {
+                            SkyTalonUiIcons.drawSwapArrowsIcon(shapes, actRect.centerX, actIconCy, GameUiPalette.BG_CANVAS, scale = 0.70f)
+                        }
+                        val sellRect = rowSellRects[i]
+                        val confirming = pendingSellConfirm == w
+                        val sellBg = if (confirming) GameUiPalette.ACCENT_DANGER else GameUiPalette.BORDER_SUBTLE
+                        val sellFg = if (confirming) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+                        GameUiPrimitives.drawButtonFilled(shapes, sellRect, sellBg, 10f)
+                        SkyTalonUiIcons.drawTrashRefundIcon(shapes, sellRect.centerX, sellRect.centerY + ACTION_ICON_OFFSET_Y, sellFg, sellBg, scale = 0.74f)
+                    } else {
+                        val canBuy = engine.credits >= w.cost
+                        val actBg = if (canBuy) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE
+                        val actFg = if (canBuy) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+                        GameUiPrimitives.drawButtonFilled(shapes, actRect, actBg, 10f)
+                        SkyTalonUiIcons.drawCoinIcon(shapes, actRect.centerX, actIconCy, actFg, actBg, scale = 0.74f)
+                    }
+                }
+                HangarTab.DEFENSE -> {
+                    val affordable = isRowAffordable(i)
+                    val actBg = if (affordable) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE
+                    val actFg = if (affordable) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY
+                    GameUiPrimitives.drawButtonFilled(shapes, actRect, actBg, 10f)
+                    SkyTalonUiIcons.drawCoinIcon(shapes, actRect.centerX, actIconCy, actFg, actBg, scale = 0.74f)
+                }
             }
         }
 
@@ -167,7 +194,6 @@ class HangarShopOverlay(
             "MERCENARY HANGAR",
             cx, modalLayout.titleCenterY, SkyTalonTypography.MODAL_TITLE, GameUiPalette.ACCENT_WARN,
         )
-        val p = engine.player
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             "CR: ${engine.credits}",
@@ -184,7 +210,7 @@ class HangarShopOverlay(
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 HangarTab.entries[i].label,
-                tabRects[i].centerX, tabRects[i].centerY, SkyTalonTypography.HANGAR_TAB,
+                tabRects[i].centerX, tabRects[i].centerY + TAB_LABEL_OFFSET_Y, SkyTalonTypography.HANGAR_TAB,
                 if (selected) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
             )
         }
@@ -192,6 +218,7 @@ class HangarShopOverlay(
         val textX = modalLayout.rowTextX
         for (i in 0 until rowCount) {
             val ry = rowRects[i].y
+            val actLabelY = rowActionRects[i].centerY + ACTION_LABEL_OFFSET_Y
             when (activeTab) {
                 HangarTab.ALWAYS_ON -> {
                     val item = AlwaysWeaponId.entries[i]
@@ -210,7 +237,7 @@ class HangarShopOverlay(
                     GameUiPrimitives.drawCenteredText(
                         batch, font, layout,
                         if (nextCost == null) "MAX" else "$nextCost CR",
-                        rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
+                        rowActionRects[i].centerX, actLabelY, SkyTalonTypography.HANGAR_ACTION,
                         if (nextCost != null && engine.credits >= nextCost) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
@@ -232,20 +259,20 @@ class HangarShopOverlay(
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             if (active) "ON" else "EQUIP",
-                            rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
+                            rowActionRects[i].centerX, actLabelY, SkyTalonTypography.HANGAR_ACTION,
                             GameUiPalette.BG_CANVAS,
                         )
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             if (pendingSellConfirm == w) "SURE?" else "SELL",
-                            rowSellRects[i].centerX, rowSellRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
+                            rowSellRects[i].centerX, rowSellRects[i].centerY + ACTION_LABEL_OFFSET_Y, SkyTalonTypography.HANGAR_ACTION,
                             if (pendingSellConfirm == w) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY,
                         )
                     } else {
                         GameUiPrimitives.drawCenteredText(
                             batch, font, layout,
                             "BUY ${w.cost}",
-                            rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
+                            rowActionRects[i].centerX, actLabelY, SkyTalonTypography.HANGAR_ACTION,
                             if (engine.credits >= w.cost) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                         )
                     }
@@ -272,7 +299,7 @@ class HangarShopOverlay(
                     GameUiPrimitives.drawCenteredText(
                         batch, font, layout,
                         "${item.cost} CR",
-                        rowActionRects[i].centerX, rowActionRects[i].centerY, SkyTalonTypography.HANGAR_ACTION,
+                        rowActionRects[i].centerX, actLabelY, SkyTalonTypography.HANGAR_ACTION,
                         if (isRowAffordable(i)) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
@@ -394,5 +421,12 @@ class HangarShopOverlay(
                 }
             }
         }
+    }
+
+    companion object {
+        const val TAB_ICON_OFFSET_Y = 13f
+        const val TAB_LABEL_OFFSET_Y = -13f
+        const val ACTION_ICON_OFFSET_Y = 12f
+        const val ACTION_LABEL_OFFSET_Y = -12f
     }
 }

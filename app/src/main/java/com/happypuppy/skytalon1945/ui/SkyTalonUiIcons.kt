@@ -2,6 +2,7 @@ package com.happypuppy.skytalon1945.ui
 
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.happypuppy.skytalon1945.sim.SelectableWeaponId
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -53,6 +54,32 @@ object SkyTalonUiIcons {
     }
     private val HELP_ARC_SIN = FloatArray(11) { i ->
         sin((155.0 - 195.0 * i / 10.0) * PI / 180.0).toFloat()
+    }
+
+    // Precomputed Barrel Roll loop-de-loop arc (145 deg clockwise to -125 deg = 270 deg)
+    private const val ARC_SEGMENTS_ROLL = 20
+    private val ROLL_ARC_COS = FloatArray(ARC_SEGMENTS_ROLL + 1) { i ->
+        cos((145.0 - 270.0 * i / ARC_SEGMENTS_ROLL) * PI / 180.0).toFloat()
+    }
+    private val ROLL_ARC_SIN = FloatArray(ARC_SEGMENTS_ROLL + 1) { i ->
+        sin((145.0 - 270.0 * i / ARC_SEGMENTS_ROLL) * PI / 180.0).toFloat()
+    }
+    private val ROLL_HEAD_COS = cos(-125.0 * PI / 180.0).toFloat()
+    private val ROLL_HEAD_SIN = sin(-125.0 * PI / 180.0).toFloat()
+
+    // Precomputed fixed icon orientations (zero per-frame trig)
+    private val BOMB_COS = cos(-42.0 * PI / 180.0).toFloat()
+    private val BOMB_SIN = sin(-42.0 * PI / 180.0).toFloat()
+    private val ROCKET_COS = cos(38.0 * PI / 180.0).toFloat()
+    private val ROCKET_SIN = sin(38.0 * PI / 180.0).toFloat()
+
+    // Precomputed 16-segment ring for turret crosshair reticle
+    private const val RING_SEGMENTS = 16
+    private val RING_COS = FloatArray(RING_SEGMENTS + 1) { i ->
+        cos(i * 360.0 / RING_SEGMENTS * PI / 180.0).toFloat()
+    }
+    private val RING_SIN = FloatArray(RING_SEGMENTS + 1) { i ->
+        sin(i * 360.0 / RING_SEGMENTS * PI / 180.0).toFloat()
     }
 
     fun drawPauseIcon(
@@ -410,6 +437,458 @@ object SkyTalonUiIcons {
                 cx + STAR_INNER_COS[prevInner] * innerR, cy + STAR_INNER_SIN[prevInner] * innerR,
             )
         }
+    }
+
+    /**
+     * Barrel Roll evasion maneuver icon: bold 270-degree clockwise loop-de-loop arrow
+     * surrounding a crisp swept-wing fighter silhouette.
+     */
+    fun drawBarrelRollIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val rMid = 11.4f * scale
+        val halfThick = 1.95f * scale
+        shapes.color = primaryColor
+        drawPrecomputedArc(shapes, cx, cy, rMid - halfThick, rMid + halfThick, ROLL_ARC_COS, ROLL_ARC_SIN)
+
+        // Clockwise arrowhead at arc end (-125 deg)
+        val ux = ROLL_HEAD_COS
+        val uy = ROLL_HEAD_SIN
+        val tx = uy
+        val ty = -ux
+        val ax = cx + ux * rMid
+        val ay = cy + uy * rMid
+        val tipLen = 6.2f * scale
+        val backLen = 1.4f * scale
+        val barbHalfW = 4.9f * scale
+        shapes.triangle(
+            ax + tx * tipLen, ay + ty * tipLen,
+            ax - tx * backLen + ux * barbHalfW, ay - ty * backLen + uy * barbHalfW,
+            ax - tx * backLen - ux * barbHalfW, ay - ty * backLen - uy * barbHalfW,
+        )
+
+        // Inner swept-wing fighter silhouette banking inside the loop
+        shapes.color = accentColor
+        // Fuselage
+        shapes.triangle(
+            cx, cy + 6.8f * scale,
+            cx - 1.5f * scale, cy + 1.8f * scale,
+            cx + 1.5f * scale, cy + 1.8f * scale,
+        )
+        shapes.rect(cx - 1.35f * scale, cy - 5.2f * scale, 2.7f * scale, 7.2f * scale)
+        // Swept main wings
+        shapes.triangle(
+            cx, cy + 2.6f * scale,
+            cx - 6.6f * scale, cy - 1.6f * scale,
+            cx + 6.6f * scale, cy - 1.6f * scale,
+        )
+        // Tail stabilizer
+        shapes.rect(cx - 3.0f * scale, cy - 5.6f * scale, 6.0f * scale, 1.5f * scale)
+    }
+
+    /**
+     * Classic aerial megabomb angled down-right with flared box tail fins,
+     * plump body, contrasting warhead band, and nose fuse tip.
+     */
+    fun drawBombIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        detailColor: Color,
+        scale: Float = 1f,
+    ) {
+        val c = BOMB_COS
+        val sn = BOMB_SIN
+        val s = scale * 0.92f
+
+        // Flared tail stabilizer box fins
+        shapes.color = primaryColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, -14.8f, -6.2f, -9.6f, -3.6f, -9.6f, 3.6f, -14.8f, 6.2f)
+        // Rear fin end-plate highlight
+        shapes.color = accentColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, -15.4f, -6.2f, -13.6f, -6.2f, -13.6f, 6.2f, -15.4f, 6.2f)
+
+        // Tail collar + tapered rear fuselage + plump main body
+        shapes.color = primaryColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, -10.0f, -2.5f, -6.5f, -3.2f, -6.5f, 3.2f, -10.0f, 2.5f)
+        drawRotQuad(shapes, cx, cy, c, sn, s, -6.5f, -3.2f, -1.0f, -6.0f, -1.0f, 6.0f, -6.5f, 3.2f)
+        drawRotQuad(shapes, cx, cy, c, sn, s, -1.0f, -6.0f, 5.2f, -6.0f, 5.2f, 6.0f, -1.0f, 6.0f)
+        val noseCx = cx + (5.2f * c) * s
+        val noseCy = cy + (5.2f * sn) * s
+        shapes.circle(noseCx, noseCy, 6.0f * s, 16)
+
+        // Contrasting warhead band stripe + nose fuse cap
+        shapes.color = detailColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, 2.2f, -6.0f, 5.2f, -6.0f, 5.2f, 6.0f, 2.2f, 6.0f)
+        shapes.color = accentColor
+        drawRotTriangle(shapes, cx, cy, c, sn, s, 10.6f, -2.0f, 10.6f, 2.0f, 13.6f, 0f)
+    }
+
+    /**
+     * High-voltage lightning bolt with optional twin spark diamonds for the Super Attack button.
+     */
+    fun drawSuperLightningIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+        showSparks: Boolean = true,
+    ) {
+        val s = scale
+        shapes.color = primaryColor
+        // Upper bolt blade
+        shapes.triangle(
+            cx + 3.8f * s, cy + 14.4f * s,
+            cx - 8.8f * s, cy - 1.2f * s,
+            cx + 1.4f * s, cy - 1.2f * s,
+        )
+        // Lower bolt blade
+        shapes.triangle(
+            cx - 3.8f * s, cy - 14.4f * s,
+            cx + 8.8f * s, cy + 1.2f * s,
+            cx - 1.4f * s, cy + 1.2f * s,
+        )
+
+        if (showSparks) {
+            shapes.color = accentColor
+            // Top-left spark diamond
+            drawDiamond(shapes, cx - 8.8f * s, cy + 8.2f * s, 2.6f * s)
+            // Bottom-right spark diamond
+            drawDiamond(shapes, cx + 8.8f * s, cy - 8.2f * s, 2.6f * s)
+        }
+    }
+
+    /**
+     * Dispatches a distinct weapon silhouette for the bottom action deck WEAP button.
+     */
+    fun drawWeaponIcon(
+        shapes: ShapeRenderer,
+        weapon: SelectableWeaponId?,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        when (weapon) {
+            null -> drawTwinCannonIcon(shapes, cx, cy, primaryColor, accentColor, scale)
+            SelectableWeaponId.GROUND_ROCKETS -> drawRocketIcon(shapes, cx, cy, primaryColor, accentColor, scale)
+            SelectableWeaponId.HOMING_AIR_MISSILES -> drawHomingMissileIcon(shapes, cx, cy, primaryColor, accentColor, scale)
+            SelectableWeaponId.AUTO_TRACK_TURRET -> drawCrosshairIcon(shapes, cx, cy, primaryColor, accentColor, scale)
+            SelectableWeaponId.TWIN_RAIL_LASER -> drawRailLaserIcon(shapes, cx, cy, primaryColor, accentColor, scale)
+        }
+    }
+
+    /**
+     * Twin autocannon barrels with horizontal wing mount brace (Main Gun / Always-On tab).
+     */
+    fun drawTwinCannonIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        // Wing mount cross-brace
+        shapes.color = accentColor
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 9.2f * s, cy - 5.4f * s, 18.4f * s, 3.4f * s, 1.4f * s, accentColor,
+        )
+        // Twin parallel gun barrels
+        shapes.color = primaryColor
+        val barrelOffset = 4.6f * s
+        val barrelW = 3.2f * s
+        // Left barrel
+        shapes.rect(cx - barrelOffset - barrelW * 0.5f, cy - 9.2f * s, barrelW, 15.8f * s)
+        shapes.triangle(
+            cx - barrelOffset - barrelW * 0.5f, cy + 6.6f * s,
+            cx - barrelOffset + barrelW * 0.5f, cy + 6.6f * s,
+            cx - barrelOffset, cy + 10.6f * s,
+        )
+        // Right barrel
+        shapes.rect(cx + barrelOffset - barrelW * 0.5f, cy - 9.2f * s, barrelW, 15.8f * s)
+        shapes.triangle(
+            cx + barrelOffset - barrelW * 0.5f, cy + 6.6f * s,
+            cx + barrelOffset + barrelW * 0.5f, cy + 6.6f * s,
+            cx + barrelOffset, cy + 10.6f * s,
+        )
+        // Twin muzzle flash accent pips
+        shapes.color = accentColor
+        shapes.circle(cx - barrelOffset, cy + 10.6f * s, 1.3f * s, 8)
+        shapes.circle(cx + barrelOffset, cy + 10.6f * s, 1.3f * s, 8)
+    }
+
+    /**
+     * Swept-fin aerial rocket angled up-right (Ground Rockets / Hangar Ordnance tab).
+     */
+    fun drawRocketIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val c = ROCKET_COS
+        val sn = ROCKET_SIN
+        val s = scale * 0.78f
+
+        // Exhaust plume
+        shapes.color = accentColor
+        drawRotTriangle(shapes, cx, cy, c, sn, s, -8.8f, -3.0f, -8.8f, 3.0f, -15.6f, 0f)
+        // Swept delta tail fins
+        drawRotTriangle(shapes, cx, cy, c, sn, s, -9.2f, 2.8f, -2.0f, 2.8f, -10.2f, 8.0f)
+        drawRotTriangle(shapes, cx, cy, c, sn, s, -9.2f, -2.8f, -2.0f, -2.8f, -10.2f, -8.0f)
+
+        // Rocket tube body
+        shapes.color = primaryColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, -8.8f, -3.0f, 5.8f, -3.0f, 5.8f, 3.0f, -8.8f, 3.0f)
+
+        // Warhead collar + pointed nose cone
+        shapes.color = accentColor
+        drawRotQuad(shapes, cx, cy, c, sn, s, 3.4f, -3.0f, 5.8f, -3.0f, 5.8f, 3.0f, 3.4f, 3.0f)
+        drawRotTriangle(shapes, cx, cy, c, sn, s, 5.8f, -3.2f, 5.8f, 3.2f, 14.6f, 0f)
+    }
+
+    /**
+     * Seeking air-to-air missile with radar lock corner brackets.
+     */
+    fun drawHomingMissileIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        // Radar lock corner brackets
+        shapes.color = accentColor
+        val br = 9.8f * s
+        val arm = 4.2f * s
+        val t = 1.7f * s
+        // Top-left bracket
+        shapes.rect(cx - br, cy + br - t, arm, t)
+        shapes.rect(cx - br, cy + br - arm, t, arm)
+        // Top-right bracket
+        shapes.rect(cx + br - arm, cy + br - t, arm, t)
+        shapes.rect(cx + br - t, cy + br - arm, t, arm)
+        // Bottom-left bracket
+        shapes.rect(cx - br, cy - br, arm, t)
+        shapes.rect(cx - br, cy - br, t, arm)
+        // Bottom-right bracket
+        shapes.rect(cx + br - arm, cy - br, arm, t)
+        shapes.rect(cx + br - t, cy - br, t, arm)
+
+        // Vertical seeking missile in center
+        shapes.color = primaryColor
+        shapes.rect(cx - 2.2f * s, cy - 6.4f * s, 4.4f * s, 10.6f * s)
+        shapes.triangle(cx - 2.2f * s, cy + 4.2f * s, cx + 2.2f * s, cy + 4.2f * s, cx, cy + 9.4f * s)
+        shapes.triangle(cx - 2.2f * s, cy - 3.4f * s, cx - 2.2f * s, cy - 7.4f * s, cx - 5.6f * s, cy - 7.4f * s)
+        shapes.triangle(cx + 2.2f * s, cy - 3.4f * s, cx + 2.2f * s, cy - 7.4f * s, cx + 5.6f * s, cy - 7.4f * s)
+    }
+
+    /**
+     * Auto-track rotary turret targeting crosshair reticle.
+     */
+    fun drawCrosshairIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        shapes.color = primaryColor
+        drawPrecomputedArc(shapes, cx, cy, 6.0f * s, 8.0f * s, RING_COS, RING_SIN)
+        val tickW = 2.0f * s
+        val tickLen = 4.6f * s
+        shapes.rect(cx - tickW * 0.5f, cy + 6.4f * s, tickW, tickLen)
+        shapes.rect(cx - tickW * 0.5f, cy - 6.4f * s - tickLen, tickW, tickLen)
+        shapes.rect(cx + 6.4f * s, cy - tickW * 0.5f, tickLen, tickW)
+        shapes.rect(cx - 6.4f * s - tickLen, cy - tickW * 0.5f, tickLen, tickW)
+
+        shapes.color = accentColor
+        shapes.circle(cx, cy, 2.3f * s, 12)
+    }
+
+    /**
+     * Twin rail-laser emitter rails with focused central energy beam.
+     */
+    fun drawRailLaserIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        primaryColor: Color,
+        accentColor: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        // Base capacitor block
+        shapes.color = primaryColor
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 8.2f * s, cy - 9.2f * s, 16.4f * s, 4.4f * s, 1.5f * s, primaryColor,
+        )
+        // Outer twin rail guides
+        shapes.rect(cx - 7.2f * s, cy - 5.0f * s, 2.4f * s, 14.2f * s)
+        shapes.rect(cx + 4.8f * s, cy - 5.0f * s, 2.4f * s, 14.2f * s)
+        // Twin focused energy beam core
+        shapes.color = accentColor
+        shapes.rect(cx - 2.0f * s, cy - 4.8f * s, 4.0f * s, 15.8f * s)
+        drawDiamond(shapes, cx, cy + 8.8f * s, 3.2f * s)
+    }
+
+    /**
+     * Crisp checkmark icon for MAX tier / Equipped ON states in Hangar Shop.
+     */
+    fun drawCheckIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        val thick = 2.8f * s
+        val x0 = cx - 7.2f * s
+        val y0 = cy + 0.2f * s
+        val xm = cx - 2.0f * s
+        val ym = cy - 5.4f * s
+        val x1 = cx + 7.6f * s
+        val y1 = cy + 6.0f * s
+        shapes.color = color
+        drawThickLine(shapes, x0, y0, xm, ym, thick)
+        drawThickLine(shapes, xm, ym, x1, y1, thick)
+        shapes.circle(xm, ym, thick * 0.5f, 10)
+    }
+
+    /**
+     * Crisp credit coin token icon for Hangar Shop purchase / upgrade buttons.
+     */
+    fun drawCoinIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        shapes.color = color
+        shapes.circle(cx, cy, 8.6f * s, 20)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy, 6.2f * s, 18)
+        shapes.color = color
+        shapes.circle(cx, cy, 4.5f * s, 16)
+        shapes.color = bgCutout
+        shapes.rect(cx - 1.1f * s, cy - 2.8f * s, 2.2f * s, 5.6f * s)
+    }
+
+    /**
+     * Crisp trash/refund bin icon for Hangar Shop ordnance sell-back button.
+     */
+    fun drawTrashRefundIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        val s = scale
+        shapes.color = color
+        // Top handle + lid bar
+        shapes.rect(cx - 3.0f * s, cy + 6.4f * s, 6.0f * s, 2.2f * s)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes, cx - 7.8f * s, cy + 4.0f * s, 15.6f * s, 2.6f * s, 1.0f * s, color,
+        )
+        // Tapered bin body
+        drawQuad(
+            shapes,
+            cx - 6.4f * s, cy + 3.2f * s,
+            cx + 6.4f * s, cy + 3.2f * s,
+            cx + 5.0f * s, cy - 8.4f * s,
+            cx - 5.0f * s, cy - 8.4f * s,
+        )
+        // Two inner vertical flute cutouts
+        shapes.color = bgCutout
+        shapes.rect(cx - 2.6f * s, cy - 6.0f * s, 1.6f * s, 7.2f * s)
+        shapes.rect(cx + 1.0f * s, cy - 6.0f * s, 1.6f * s, 7.2f * s)
+    }
+
+    private fun drawDiamond(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        r: Float,
+    ) {
+        shapes.triangle(cx, cy + r, cx + r, cy, cx, cy - r)
+        shapes.triangle(cx, cy + r, cx - r, cy, cx, cy - r)
+    }
+
+    private fun drawRotQuad(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        c: Float,
+        sn: Float,
+        s: Float,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        x3: Float,
+        y3: Float,
+    ) {
+        drawQuad(
+            shapes,
+            cx + (x0 * c - y0 * sn) * s,
+            cy + (x0 * sn + y0 * c) * s,
+            cx + (x1 * c - y1 * sn) * s,
+            cy + (x1 * sn + y1 * c) * s,
+            cx + (x2 * c - y2 * sn) * s,
+            cy + (x2 * sn + y2 * c) * s,
+            cx + (x3 * c - y3 * sn) * s,
+            cy + (x3 * sn + y3 * c) * s,
+        )
+    }
+
+    private fun drawRotTriangle(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        c: Float,
+        sn: Float,
+        s: Float,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+    ) {
+        shapes.triangle(
+            cx + (x0 * c - y0 * sn) * s,
+            cy + (x0 * sn + y0 * c) * s,
+            cx + (x1 * c - y1 * sn) * s,
+            cy + (x1 * sn + y1 * c) * s,
+            cx + (x2 * c - y2 * sn) * s,
+            cy + (x2 * sn + y2 * c) * s,
+        )
     }
 
     private fun drawPrecomputedArc(

@@ -241,8 +241,11 @@ class TypographyAndLayoutFitTest {
                         assertTouchTarget("$tag tab[$i]", tr)
                         assertTrue("$tag tab[$i] inside card", inside(tr, hangar.card, 12f, 8f))
                         val label = HangarTab.entries[i].label
-                        val tb = inkBoxCentered(label, tr.centerX, tr.centerY, SkyTalonTypography.HANGAR_TAB)
-                        assertTrue("$tag tab '$label' fits tab rect", inside(tb, tr, 6f, 4f))
+                        val iconBox = UiRect(tr.centerX - 9f, tr.centerY + 13f - 9f, 18f, 18f)
+                        val tb = inkBoxCentered(label, tr.centerX, tr.centerY - 13f, SkyTalonTypography.HANGAR_TAB)
+                        assertTrue("$tag tab '$label' icon fits tab rect", inside(iconBox, tr, 6f, 4f))
+                        assertTrue("$tag tab '$label' label fits tab rect", inside(tb, tr, 6f, 4f))
+                        assertFalse("$tag tab '$label' icon overlaps label", overlaps(iconBox, tb))
                         boxes += "tab:$label" to tr
                     }
 
@@ -281,20 +284,26 @@ class TypographyAndLayoutFitTest {
 
                         val tBox = inkBoxLeft(titleText, hangar.rowTextX, row.y + HangarModalLayout.ROW_TITLE_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_TITLE)
                         val sBox = inkBoxLeft(subText, hangar.rowTextX, row.y + HangarModalLayout.ROW_SUB_Y_OFFSET, SkyTalonTypography.HANGAR_ROW_SUB)
-                        val aBox = inkBoxCentered(actionLabel, act.centerX, act.centerY, SkyTalonTypography.HANGAR_ACTION)
+                        val aIconBox = UiRect(act.centerX - 7f, act.centerY + 12f - 7f, 14f, 14f)
+                        val aBox = inkBoxCentered(actionLabel, act.centerX, act.centerY - 12f, SkyTalonTypography.HANGAR_ACTION)
                         assertTrue("$tag row[$i] title '$titleText' fits row", inside(tBox, row, 6f, 4f))
                         assertTrue("$tag row[$i] sub '$subText' fits row", inside(sBox, row, 6f, 4f))
                         assertTrue("$tag row[$i] title clears action button", tBox.right <= act.x - 8f)
                         assertTrue("$tag row[$i] sub clears action button", sBox.right <= act.x - 8f)
                         assertTrue("$tag row[$i] title clears sub vertically", tBox.y >= sBox.top + 4f)
+                        assertTrue("$tag row[$i] action icon fits button", inside(aIconBox, act, 6f, 4f))
                         assertTrue("$tag row[$i] action '$actionLabel' fits button", inside(aBox, act, 6f, 4f))
+                        assertFalse("$tag row[$i] action icon overlaps label", overlaps(aIconBox, aBox))
 
                         if (sell.w > 0f) {
                             assertTouchTarget("$tag sell[$i]", sell)
                             assertTrue("$tag sell[$i] inside row", inside(sell, row, 4f, 4f))
                             assertFalse("$tag action[$i] overlaps sell[$i]", overlaps(act, sell))
-                            val sellBox = inkBoxCentered("SURE?", sell.centerX, sell.centerY, SkyTalonTypography.HANGAR_ACTION)
+                            val sellIconBox = UiRect(sell.centerX - 7f, sell.centerY + 12f - 7f, 14f, 14f)
+                            val sellBox = inkBoxCentered("SURE?", sell.centerX, sell.centerY - 12f, SkyTalonTypography.HANGAR_ACTION)
+                            assertTrue("$tag sell[$i] icon fits button", inside(sellIconBox, sell, 6f, 4f))
                             assertTrue("$tag sell[$i] 'SURE?' fits button", inside(sellBox, sell, 6f, 4f))
+                            assertFalse("$tag sell[$i] icon overlaps label", overlaps(sellIconBox, sellBox))
                         }
                         boxes += "row:$i" to row
                     }
@@ -597,11 +606,21 @@ class TypographyAndLayoutFitTest {
             }
             assertNoOverlaps(tag, listOf("ROLL" to rollRect, "BOMB" to bombRect, "SUPER" to superRect, "WEAP" to weapRect, "TEL" to telRect))
 
-            // Verify worst-case labels fit each deck button cleanly
-            assertTrue("$tag ROLL 5 fits", inside(inkBoxCentered("ROLL 5", rollRect.centerX, rollRect.centerY, SkyTalonTypography.ACTION_DECK_BUTTON), rollRect, 4f, 4f))
-            assertTrue("$tag BOMB 5 fits", inside(inkBoxCentered("BOMB 5", bombRect.centerX, bombRect.centerY, SkyTalonTypography.ACTION_DECK_BUTTON), bombRect, 4f, 4f))
-            assertTrue("$tag SUPER fits", inside(inkBoxCentered("SUPER", superRect.centerX, superRect.centerY, SkyTalonTypography.ACTION_DECK_BUTTON), superRect, 4f, 4f))
-            assertTrue("$tag WEAP: MAIN GUN fits", inside(inkBoxCentered("WEAP: MAIN GUN", weapRect.centerX, weapRect.centerY, SkyTalonTypography.ACTION_DECK_WEAP), weapRect, 6f, 4f))
+            // Verify worst-case icon + badge / short-code layouts fit each deck button cleanly
+            val rollBadgePill = UiRect(rollRect.right - 34f - 4f, rollRect.y + 14f, 34f, 22f)
+            assertTrue("$tag ROLL cooldown pill inside button", inside(rollBadgePill, rollRect, 2f, 2f))
+            assertTrue("$tag ROLL '4.5' fits cooldown pill", inside(inkBoxCentered("4.5", rollBadgePill.centerX, rollBadgePill.centerY, SkyTalonTypography.ACTION_DECK_BUTTON), rollBadgePill, 2f, 1f))
+            val countBadge = UiRect(bombRect.right - 22f - 4f, bombRect.y + 4f, 22f, 22f)
+            assertTrue("$tag BOMB count badge inside button", inside(countBadge, bombRect, 2f, 2f))
+            assertTrue("$tag BOMB '5' fits count badge", inside(inkBoxCentered("5", countBadge.centerX, countBadge.centerY, SkyTalonTypography.ACTION_DECK_BUTTON), countBadge, 2f, 1f))
+            val weapIconBox = UiRect(weapRect.x + 24f - 12f, weapRect.centerY - 12f, 24f, 24f)
+            val weapSwapBox = UiRect(weapRect.right - 18f - 7f, weapRect.centerY - 7f, 14f, 14f)
+            for (code in listOf("MAIN") + SelectableWeaponId.entries.map { it.shortCode }) {
+                val codeBox = inkBoxCentered(code, weapRect.x + 88f, weapRect.centerY, SkyTalonTypography.ACTION_DECK_WEAP)
+                assertTrue("$tag WEAP '$code' fits button", inside(codeBox, weapRect, 6f, 4f))
+                assertFalse("$tag WEAP '$code' overlaps weapon icon", overlaps(codeBox, weapIconBox))
+                assertFalse("$tag WEAP '$code' overlaps swap icon", overlaps(codeBox, weapSwapBox))
+            }
             assertTrue("$tag SUPER telemetry fits", inside(inkBoxLeft("SUPER 100%  WNG:2", telRect.x, telRect.y + 38f, SkyTalonTypography.HUD_TELEMETRY), telRect, 0f, 2f))
 
             // Top HUD bar text non-overlap
