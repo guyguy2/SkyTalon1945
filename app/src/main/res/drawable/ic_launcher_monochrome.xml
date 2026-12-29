@@ -4,8 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Twin-boom P-38 silhouette -->
     <path
+        android:pathData="M29.9,41.03 L32.33,38.77 L38.99,39.09 L47.17,41.53 L67.57,49.78 L75.15,53.7 L80.17,58.1 L80.34,61.41 L78,63.48 L71.63,62.42 L63.67,59.42 L43.28,51.18 L35.47,47.81 L30.15,44.15 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M50.43,34.01 L51.94,37.21 L49.77,42.58 L37.52,71.29 L35.15,71.84 L33.82,69.79 L44.95,40.64 L47.12,35.26 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M70.46,42.1 L71.97,45.3 L69.8,50.68 L57.55,79.38 L55.17,79.93 L53.84,77.88 L64.97,48.73 L67.15,43.35 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M33.5,63.62 L62.06,75.16 L62.16,77.57 L60.41,79.24 L31.85,67.7 L31.75,65.29 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M62.92,31.93 L63.94,36.88 L61.94,45.56 L57.93,54.94 L52.28,58.27 L50.52,51.95 L54.15,42.41 L58.75,34.78 Z M58.94,41.76 L59.45,44.77 L57.21,50.33 L54.9,51.77 L54.24,49.14 L56.49,43.57 Z"
         android:fillColor="#FFFFFF"
-        android:pathData="M54,31 C51,35 50,42 50.5,52 H57.5 C58,42 57,35 54,31 Z M32,51 L54,44 L76,51 L75,56 L54,53 L33,56 Z M43,38 H47 V73 H43 Z M61,38 H65 V73 H61 Z M42,68 H66 V72 H42 Z" />
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M46.99,30.24 L55.52,33.69"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M67.02,38.34 L75.55,41.78"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
 </vector>
